@@ -22,8 +22,12 @@ export type Database = {
           company_id: string
           created_at: string
           description: string | null
+          device_id: string | null
+          event_id: number | null
           event_ts: string
+          hits: number
           id: string
+          last_event_ts: string | null
           operator_id: string | null
           status: Database["public"]["Enums"]["alarm_status"]
           type: string
@@ -35,8 +39,12 @@ export type Database = {
           company_id: string
           created_at?: string
           description?: string | null
+          device_id?: string | null
+          event_id?: number | null
           event_ts?: string
+          hits?: number
           id?: string
+          last_event_ts?: string | null
           operator_id?: string | null
           status?: Database["public"]["Enums"]["alarm_status"]
           type: string
@@ -48,13 +56,24 @@ export type Database = {
           company_id?: string
           created_at?: string
           description?: string | null
+          device_id?: string | null
+          event_id?: number | null
           event_ts?: string
+          hits?: number
           id?: string
+          last_event_ts?: string | null
           operator_id?: string | null
           status?: Database["public"]["Enums"]["alarm_status"]
           type?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "alarm_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "device"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "alarm_asset_id_fkey"
             columns: ["asset_id"]
@@ -298,6 +317,9 @@ export type Database = {
           model: string | null
           os: string | null
           protocol: string | null
+          status: Json
+          status_at: string | null
+          user_id: string | null
         }
         Insert: {
           active?: boolean
@@ -311,6 +333,9 @@ export type Database = {
           model?: string | null
           os?: string | null
           protocol?: string | null
+          status?: Json
+          status_at?: string | null
+          user_id?: string | null
         }
         Update: {
           active?: boolean
@@ -324,6 +349,9 @@ export type Database = {
           model?: string | null
           os?: string | null
           protocol?: string | null
+          status?: Json
+          status_at?: string | null
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -345,6 +373,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "device_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "app_user"
             referencedColumns: ["id"]
           },
         ]

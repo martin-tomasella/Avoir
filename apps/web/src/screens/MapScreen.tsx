@@ -41,12 +41,17 @@ export function MapScreen() {
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     mapRef.current = map;
     load();
-    // realtime: cualquier posición nueva refresca
+    // realtime: cada lote (UPDATE en device) o alarma nueva/actualizada refresca, con debounce de 1 s
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const reload = () => { clearTimeout(t); t = setTimeout(load, 1000); };
     const ch = supabase
-      .channel("positions")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "position" }, () => load())
+      .channel("map-live")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "device" }, reload)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "alarm" }, reload)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "alarm" }, reload)
       .subscribe();
     return () => {
+      clearTimeout(t);
       supabase.removeChannel(ch);
       map.remove();
       mapRef.current = null;

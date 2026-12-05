@@ -1,0 +1,112 @@
+// Colector Avoir. Hoy: entrada HTTP de la app móvil → RPCs de Supabase.
+// Los listeners TCP de trackers se agregan como otro server al lado de este, en main().
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+
+type Config = { supabaseUrl: string; anonKey: string; trustProxy?: boolean };
+
+const MAX_BODY = 256 * 1024;
+const MAX_MSGS = 500;
+const LIMIT_IP = 120; // req/min
+const LIMIT_INSTALL = 60; // req/min
+
+// ponytail: ventana fija en memoria, por proceso. Con >1 réplica cada una cuenta aparte
+// y se pierde al reiniciar; pasar a Redis/rate limit del proxy si se escala horizontalmente.
+const hits = new Map<string, number>();
+setInterval(() => hits.clear(), 60_000).unref();
+function limited(key: string, max: number): boolean {
+  const n = (hits.get(key) ?? 0) + 1;
+  hits.set(key, n);
+  return n > max;
+}
+
+export const mask = (s: unknown) =>
+  typeof s !== 'string' ? '-' : s.length <= 8 ? '****' : `${s.slice(0, 4)}…${s.slice(-4)}`;
+
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, msg: string) { super(msg); this.status = status; }
+}
+
+async function readJson(req: http.IncomingMessage): Promise<any> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_BODY) throw new HttpError(413, 'body_too_large');
+    chunks.push(c);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw new HttpError(400, 'invalid_json'); }
+}
+
+async function rpc(cfg: Config, fn: string, auth: string, args: unknown): Promise<[number, unknown]> {
+  let res: Response;
+  try {
+    res = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { apikey: cfg.anonKey, Authorization: auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return [502, { error: 'upstream_unavailable' }];
+  }
+  const body = await res.json().catch(() => null);
+  if (res.ok) return [200, body];
+  if (res.status >= 500) return [502, { error: 'upstream_error' }];
+  const code = body?.code;
+  return [code === '42501' ? 403 : code === '22023' ? 400 : res.status, body ?? { error: 'upstream_rejected' }];
+}
+
+export function createServer(cfg: Config): http.Server {
+  return http.createServer(async (req, res) => {
+    const t0 = performance.now();
+    const ip = (cfg.trustProxy && String(req.headers['x-forwarded-for'] ?? '').split(',').pop()?.trim())
+      || req.socket.remoteAddress || '-';
+    let install: unknown;
+    let status = 500;
+    let out: unknown = { error: 'internal' };
+    try {
+      [status, out] = await handle();
+    } catch (e) {
+      if (e instanceof HttpError) [status, out] = [e.status, { error: e.message }];
+      else console.error('unhandled', (e as Error)?.message);
+    }
+    res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(out));
+    // Una línea por request. Nunca JWT ni body.
+    console.log(JSON.stringify({ m: req.method, p: req.url, s: status, ms: Math.round(performance.now() - t0), ip, install: mask(install) }));
+
+    async function handle(): Promise<[number, unknown]> {
+      if (req.method === 'GET' && req.url === '/healthz') return [200, { ok: true }];
+      const route = req.method === 'POST' && (req.url === '/v1/app/register' ? 'register' : req.url === '/v1/app/ingest' ? 'ingest' : null);
+      if (!route) return [404, { error: 'not_found' }];
+      if (limited(`ip:${ip}`, LIMIT_IP)) return [429, { error: 'rate_limited' }];
+      const auth = req.headers.authorization;
+      if (!auth || !/^Bearer \S+$/.test(auth)) return [401, { error: 'missing_jwt' }];
+
+      const body = await readJson(req);
+      install = body?.install;
+      if (typeof install !== 'string' || install.length < 8 || install.length > 64) return [400, { error: 'bad_install' }];
+      if (limited(`install:${install}`, LIMIT_INSTALL)) return [429, { error: 'rate_limited' }];
+
+      if (route === 'register') {
+        const [s, r] = await rpc(cfg, 'register_app_device', auth, { p_install: install });
+        return s === 200 ? [200, { device_id: r }] : [s, r];
+      }
+      if (!Array.isArray(body.msgs) || body.msgs.length > MAX_MSGS) return [400, { error: 'bad_msgs' }];
+      return rpc(cfg, 'ingest_app', auth, { p_install: install, p_msgs: body.msgs });
+    }
+  });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const { SUPABASE_URL, SUPABASE_ANON_KEY, PORT = '8080', TRUST_PROXY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    console.error('Faltan SUPABASE_URL / SUPABASE_ANON_KEY');
+    process.exit(1);
+  }
+  const server = createServer({ supabaseUrl: SUPABASE_URL.replace(/\/$/, ''), anonKey: SUPABASE_ANON_KEY, trustProxy: TRUST_PROXY === '1' });
+  server.listen(Number(PORT), () => console.log(`gateway escuchando en :${PORT}`));
+  process.on('SIGTERM', () => server.close(() => process.exit(0)));
+}

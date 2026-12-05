@@ -22,8 +22,24 @@ Al entrar: mapa en vivo con 6 activos alrededor de Buenos Aires, lista lateral,
 tabla de activos y alarmero.
 
 ## Despliegue (EasyPanel)
-El build es estático (`dist/`). Servir con Nginx o similar (imagen `nginx:alpine`
-copiando `dist/` a `/usr/share/nginx/html`). Variables `VITE_*` se inyectan en build.
+`apps/web/Dockerfile` (multi-stage: build con `node:22-alpine`, sirve `dist/` con
+`nginx:alpine` + `nginx.conf`: fallback SPA y cabeceras de seguridad/CSP).
+Las variables `VITE_*` se inyectan en build, como **build args** (en EasyPanel:
+Build → Build args; contexto de build `apps/web`):
+
+| Build arg | Requerido | Ejemplo |
+|---|---|---|
+| `VITE_SUPABASE_URL` | sí | `https://<proyecto>.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | sí | `sb_publishable_...` (clave pública) |
+| `VITE_MAP_STYLE` | no | por defecto `https://demotiles.maplibre.org/style.json`; su origen se agrega a la CSP |
+
+```bash
+docker build -t avoir-web \
+  --build-arg VITE_SUPABASE_URL=https://<proyecto>.supabase.co \
+  --build-arg VITE_SUPABASE_ANON_KEY=sb_publishable_... \
+  apps/web
+docker run -p 8080:80 avoir-web
+```
 
 ## Estado
 - Implementado: Auth (login), Mapa en vivo (MapLibre + Realtime), Activos, Alarmero.
