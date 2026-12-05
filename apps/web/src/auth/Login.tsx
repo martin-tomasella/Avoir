@@ -2,8 +2,8 @@ import { useState } from "react";
 import { supabase } from "../lib/supabase";
 
 export function Login() {
-  const [email, setEmail] = useState("demo@avoir.app");
-  const [password, setPassword] = useState("avoir1234");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -36,7 +36,6 @@ export function Login() {
           {busy ? "Ingresando…" : "Ingresar al panel"}
         </button>
         {err && <div className="err">{err}</div>}
-        <div className="hint">Demo: demo@avoir.app / avoir1234</div>
       </form>
     </div>
   );
