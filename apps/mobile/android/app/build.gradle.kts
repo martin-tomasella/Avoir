@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "ar.avoir.campo"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37  // permission_handler_android exige 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
