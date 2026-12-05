@@ -14,6 +14,8 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # publicar el release piloto-latest
     timeout-minutes: 45
     defaults:
       run:
@@ -46,3 +48,15 @@ jobs:
           name: avoir-campo-apk
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+
+      # Link directo y sin login para instalar en el celular:
+      # https://github.com/<repo>/releases/download/piloto-latest/avoir-campo.apk
+      - name: Publicar APK (release piloto-latest)
+        if: github.ref == 'refs/heads/piloto' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk avoir-campo.apk
+          gh release delete piloto-latest -y --cleanup-tag || true
+          gh release create piloto-latest avoir-campo.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Avoir Campo (piloto)" --notes "Build $GITHUB_SHA"
