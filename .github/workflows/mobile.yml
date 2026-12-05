@@ -1,0 +1,48 @@
+name: mobile
+
+on:
+  push:
+    paths: ['apps/mobile/**', '.github/workflows/mobile.yml']
+  pull_request:
+    paths: ['apps/mobile/**', '.github/workflows/mobile.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      COLLECTOR_URL: ${{ vars.COLLECTOR_URL || 'https://auxiliares007-avoir-colector.z8ixjp.easypanel.host' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      # Firma debug (ver android/app/build.gradle.kts) — solo para el piloto.
+      - run: flutter build apk --release --dart-define=COLLECTOR_URL=$COLLECTOR_URL
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: avoir-campo-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
