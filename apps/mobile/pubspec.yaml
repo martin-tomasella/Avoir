@@ -1,7 +1,7 @@
 name: avoir_campo
 description: Avoir Campo — app de campo (seguimiento por horario, posición, pánico).
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ^3.9.0
@@ -38,4 +38,12 @@ flutter:
         - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
           weight: 600
         - asset: assets/fonts/IBMPlexSans-Bold.ttf
+          weight: 700
+    - family: Rajdhani  # títulos (OFL)
+      fonts:
+        - asset: assets/fonts/Rajdhani-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Rajdhani-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Rajdhani-Bold.ttf
           weight: 700

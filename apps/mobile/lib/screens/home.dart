@@ -1,12 +1,18 @@
-// Inicio: estado del seguimiento, jornada (fichaje y pausas), resumen del día y pánico.
+// Operación: estado de servicio, mapa táctico con las tareas por prioridad, despacho,
+// jornada (entrada, salida y pausas) y SOS.
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../bridge.dart';
 import '../collector.dart' show PanicState;
+import '../field.dart';
 import '../theme.dart';
+import 'map.dart';
+import 'tasks.dart';
 
 const pauseReasons = ['Almuerzo', 'Descanso', 'Trámite personal', 'Reunión', 'Otro'];
 
@@ -20,13 +26,15 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int? _tasks;
+  List<Job>? _jobs;
+  LatLng? _fallbackMe;
+  String _filter = 'all';
   Timer? _clock;
 
   @override
   void initState() {
     super.initState();
-    _loadTasks();
+    _load();
     _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
   }
 
@@ -36,9 +44,22 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> _loadTasks() async {
-    final r = await rpc('app_my_tasks');
-    if (mounted && r is List) setState(() => _tasks = r.length);
+  Future<void> _load() async {
+    final j = await loadJobs();
+    if (myPos() == null) {
+      try {
+        final p = await Geolocator.getLastKnownPosition();
+        if (p != null) _fallbackMe = LatLng(p.latitude, p.longitude);
+      } on Exception {
+        // sin posición: el mapa encuadra solo las tareas
+      }
+    }
+    if (mounted) setState(() => _jobs = j ?? _jobs ?? const []);
+  }
+
+  Future<void> _openJob(Job j) async {
+    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => TaskPage(job: j)));
+    _load();
   }
 
   Future<void> _pause(bool paused) async {
@@ -47,10 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('¿Por qué pausás?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-          ),
+          const Section('Motivo de la pausa'),
           for (final r in pauseReasons) ListTile(title: Text(r), onTap: () => Navigator.pop(ctx, r)),
         ]),
       ),
@@ -58,138 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (reason != null) send({'cmd': 'pause', 'reason': reason});
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<Map<String, dynamic>?>(
-      valueListenable: svc,
-      builder: (context, snap, _) {
-        final s = snap ?? const <String, dynamic>{};
-        final email = s['email'] as String? ?? '';
-        final name = email.split('@').first;
-        final tracking = s['tracking'] == true;
-        final inHours = s['in_hours'] == true;
-        final open = s['shift_open'] == true;
-        final since = DateTime.tryParse(s['shift_since'] as String? ?? '')?.toLocal();
-        final pause = s['pause'] as Map<String, dynamic>?;
-        final pauseSince = DateTime.tryParse(pause?['since'] as String? ?? '')?.toLocal();
-        final last = DateTime.tryParse(s['last_sent'] as String? ?? '')?.toLocal();
-        final pending = s['pending'] as int? ?? 0;
-        final pendingForms = (s['forms'] as List? ?? const []).where((f) => (f as Map)['sent'] != true).length;
-        final panic = PanicState.values.asNameMap()[s['panic']] ?? PanicState.idle;
-
-        return RefreshIndicator(
-          onRefresh: _loadTasks,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              Text(name.isEmpty ? 'Hola' : 'Hola, $name',
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: tracking
-                    ? const StatusChip('Ubicación activa', C.online)
-                    : inHours
-                        ? const StatusChip('Ubicación detenida: revisá permisos y GPS', C.alarm)
-                        : const StatusChip('Fuera de horario', C.offline),
-              ),
-              const Section('Jornada'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text(
-                      !open
-                          ? 'Sin marcar entrada'
-                          : pause != null
-                              ? 'En pausa · ${pause['reason']}'
-                              : 'Trabajando',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      !open
-                          ? 'Marcá tu entrada al empezar.'
-                          : pause != null && pauseSince != null
-                              ? 'Desde las ${hhmm(pauseSince)} (${_dur(DateTime.now().difference(pauseSince))})'
-                              : since != null
-                                  ? 'Entrada ${hhmm(since)} · ${_dur(DateTime.now().difference(since))}'
-                                  : '',
-                      style: const TextStyle(color: C.muted),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          icon: Icon(open ? Icons.logout_rounded : Icons.login_rounded, size: 18),
-                          label: Text(open ? 'Marcar salida' : 'Marcar entrada'),
-                          onPressed: () => _confirmShift(!open),
-                        ),
-                      ),
-                      if (open) ...[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            icon: Icon(pause != null ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
-                            label: Text(pause != null ? 'Retomar' : 'Pausa'),
-                            onPressed: () => _pause(pause != null),
-                          ),
-                        ),
-                      ],
-                    ]),
-                  ]),
-                ),
-              ),
-              const Section('Hoy'),
-              Card(
-                clipBehavior: Clip.antiAlias,
-                child: Column(children: [
-                  ListTile(
-                    leading: const Icon(Icons.checklist_rounded),
-                    title: const Text('Tareas pendientes'),
-                    trailing: Text(_tasks == null ? '—' : '$_tasks',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                    onTap: () => widget.openTab(1),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(Icons.assignment_outlined),
-                    title: const Text('Formularios'),
-                    subtitle: pendingForms > 0
-                        ? Text('$pendingForms sin enviar (se envían al tener señal)',
-                            style: const TextStyle(color: C.recent))
-                        : null,
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => widget.openTab(2),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(Icons.sync_rounded),
-                    title: const Text('Sincronización'),
-                    subtitle: Text(
-                      '${last == null ? 'Sin envíos todavía' : 'Último envío ${hhmm(last)}'}'
-                      '${pending > 0 ? ' · $pending en cola' : ''}',
-                      style: const TextStyle(color: C.muted),
-                    ),
-                  ),
-                ]),
-              ),
-              const Section('Emergencia'),
-              PanicButton(
-                state: panic,
-                onFire: () {
-                  unawaited(HapticFeedback.heavyImpact());
-                  send({'cmd': 'panic'});
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _confirmShift(bool start) async {
+  Future<void> _shift(bool start) async {
     if (!start) {
       final ok = await showDialog<bool>(
         context: context,
@@ -206,26 +93,212 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     send({'cmd': 'shift', 'start': start});
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(start ? 'Entrada registrada' : 'Salida registrada')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(start ? 'Entrada registrada' : 'Salida registrada')));
     }
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Map<String, dynamic>?>(
+      valueListenable: svc,
+      builder: (context, snap, _) {
+        final s = snap ?? const <String, dynamic>{};
+        final me = myPos() ?? _fallbackMe;
+        final jobs = _jobs ?? const <Job>[];
+        final shown = jobs.where((j) => jobMatches(j, _filter)).toList();
+        final critical = jobs.where((j) => j.priority == 'critical').length;
+        final tracking = s['tracking'] == true;
+        final inHours = s['in_hours'] == true;
+        final pendingForms = (s['forms'] as List? ?? const []).where((f) => (f as Map)['sent'] != true).length;
+        final panic = PanicState.values.asNameMap()[s['panic']] ?? PanicState.idle;
+
+        return RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('AVOIR // CAMPO',
+                        style: TextStyle(fontFamily: hud, fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      tracking
+                          ? StatusChip('En servicio // ${jobs.length} activas', C.online, icon: Icons.check_circle_rounded)
+                          : inHours
+                              ? const StatusChip('Ubicación detenida', C.alarm, icon: Icons.location_disabled_rounded)
+                              : const StatusChip('Fuera de horario', C.offline, icon: Icons.nightlight_round),
+                      if (critical > 0) StatusChip('$critical crítica${critical > 1 ? 's' : ''}', C.alarm, icon: Icons.warning_amber_rounded),
+                    ]),
+                  ]),
+                ),
+                SosButton(
+                  state: panic,
+                  onFire: () {
+                    unawaited(HapticFeedback.heavyImpact());
+                    send({'cmd': 'panic'});
+                  },
+                ),
+              ]),
+              if (panic != PanicState.idle) ...[
+                const SizedBox(height: 10),
+                StatusChip(
+                  switch (panic) {
+                    PanicState.sending => 'Enviando alerta SOS…',
+                    PanicState.received => 'Alerta SOS recibida por tu empresa',
+                    _ => 'Sin señal: reintentando la alerta SOS',
+                  },
+                  panic == PanicState.received ? C.online : C.alarm,
+                  icon: Icons.sos_rounded,
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilterChips(options: jobFilters, value: _filter, onChanged: (v) => setState(() => _filter = v)),
+              const Section('Mapa táctico'),
+              TacticalMap(
+                jobs: shown,
+                me: me,
+                height: 270,
+                label: '${shown.length} ${shown.length == 1 ? 'tarea' : 'tareas'} en el mapa',
+                onTapJob: _openJob,
+                onExpand: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const MapPage())),
+              ),
+              Section('Despacho', action: jobs.isEmpty ? null : 'Ver todas', onAction: () => widget.openTab(1)),
+              if (_jobs == null)
+                const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+              else if (shown.isEmpty)
+                AccentCard(
+                  color: C.online,
+                  child: Text(jobs.isEmpty ? 'No tenés tareas asignadas.' : 'No hay tareas con este filtro.',
+                      style: const TextStyle(color: C.muted)),
+                )
+              else
+                for (final j in shown.take(3)) ...[
+                  JobCard(job: j, me: me, onTap: () => _openJob(j)),
+                  const SizedBox(height: 10),
+                ],
+              const Section('Jornada'),
+              _WorkdayCard(s: s, onShift: _shift, onPause: _pause),
+              const Section('Estado'),
+              Row(children: [
+                _Tile('Pendientes', '${jobs.where((j) => !j.inProgress).length}', C.recent),
+                const SizedBox(width: 10),
+                _Tile('En curso', '${jobs.where((j) => j.inProgress).length}', C.online),
+                const SizedBox(width: 10),
+                _Tile('Sin enviar', '${(s['pending'] as int? ?? 0) + pendingForms}', pendingForms > 0 ? C.orange : C.accent),
+              ]),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _WorkdayCard extends StatelessWidget {
+  const _WorkdayCard({required this.s, required this.onShift, required this.onPause});
+
+  final Map<String, dynamic> s;
+  final void Function(bool start) onShift;
+  final void Function(bool paused) onPause;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = s['shift_open'] == true;
+    final since = DateTime.tryParse(s['shift_since'] as String? ?? '')?.toLocal();
+    final pause = s['pause'] as Map<String, dynamic>?;
+    final pauseSince = DateTime.tryParse(pause?['since'] as String? ?? '')?.toLocal();
+    final color = !open ? C.faint : pause != null ? C.recent : C.online;
+    return AccentCard(
+      color: color,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Meta(
+              !open ? 'Sin marcar' : pause != null ? 'En pausa · ${pause['reason']}' : 'Trabajando',
+              !open
+                  ? 'Marcá tu entrada al empezar'
+                  : pause != null && pauseSince != null
+                      ? 'Desde ${hhmm(pauseSince)} · ${_dur(DateTime.now().difference(pauseSince))}'
+                      : since != null
+                          ? 'Entrada ${hhmm(since)} · ${_dur(DateTime.now().difference(since))}'
+                          : '',
+            ),
+          ),
+          Icon(!open ? Icons.badge_outlined : pause != null ? Icons.coffee_rounded : Icons.timer_outlined, color: color),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              style: open ? FilledButton.styleFrom(backgroundColor: C.surface3, foregroundColor: C.text) : null,
+              icon: Icon(open ? Icons.logout_rounded : Icons.login_rounded, size: 18),
+              label: Text(open ? 'SALIDA' : 'MARCAR ENTRADA'),
+              onPressed: () => onShift(!open),
+            ),
+          ),
+          if (open) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                icon: Icon(pause != null ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
+                label: Text(pause != null ? 'RETOMAR' : 'PAUSA'),
+                onPressed: () => onPause(pause != null),
+              ),
+            ),
+          ],
+        ]),
+      ]),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile(this.label, this.value, this.color);
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: C.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: C.line),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(value, style: TextStyle(fontFamily: hud, fontSize: 30, fontWeight: FontWeight.w700, color: color, height: 1)),
+            const SizedBox(height: 4),
+            Text(label.toUpperCase(),
+                style: const TextStyle(fontFamily: hud, fontSize: 12, color: C.faint, fontWeight: FontWeight.w600, letterSpacing: .8)),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(value: 1, minHeight: 3, color: color.withValues(alpha: .7), backgroundColor: C.line),
+            ),
+          ]),
+        ),
+      );
 }
 
 String _dur(Duration d) => d.inHours > 0 ? '${d.inHours} h ${d.inMinutes % 60} min' : '${d.inMinutes} min';
 
-/// Pánico: mantener 1,5 s. El fondo se llena mientras se mantiene.
-class PanicButton extends StatefulWidget {
-  const PanicButton({super.key, required this.onFire, required this.state});
+/// SOS: mantener 1,5 s. El anillo muestra el progreso.
+class SosButton extends StatefulWidget {
+  const SosButton({super.key, required this.onFire, required this.state});
 
   final VoidCallback onFire;
   final PanicState state;
 
   @override
-  State<PanicButton> createState() => _PanicButtonState();
+  State<SosButton> createState() => _SosButtonState();
 }
 
-class _PanicButtonState extends State<PanicButton> with SingleTickerProviderStateMixin {
+class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed) {
@@ -247,46 +320,39 @@ class _PanicButtonState extends State<PanicButton> with SingleTickerProviderStat
   @override
   Widget build(BuildContext context) {
     final sending = widget.state == PanicState.sending;
-    final text = switch (widget.state) {
-      PanicState.idle => 'Mantené presionado para pedir ayuda',
-      PanicState.sending => 'Enviando alerta…',
-      PanicState.received => 'Alerta recibida por tu empresa',
-      PanicState.queued => 'Sin señal: reintentando el envío',
-    };
     return Semantics(
       button: true,
-      label: 'Botón de pánico, mantener presionado',
+      label: 'SOS: mantener presionado para pedir ayuda',
       child: Listener(
         onPointerDown: sending ? null : (_) => _c.forward(from: 0),
         onPointerUp: (_) => _release(),
         onPointerCancel: (_) => _release(),
         child: AnimatedBuilder(
           animation: _c,
-          builder: (context, _) => Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: C.alarm.withValues(alpha: .12 + _c.value * .3),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: C.alarm.withValues(alpha: .5)),
+          builder: (context, _) => Column(children: [
+            SizedBox(
+              width: 62,
+              height: 62,
+              child: Stack(fit: StackFit.expand, children: [
+                CircularProgressIndicator(value: _c.value, strokeWidth: 4, color: C.alarm, backgroundColor: C.alarm.withValues(alpha: .15)),
+                Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: C.alarm.withValues(alpha: .18 + _c.value * .6),
+                      boxShadow: [BoxShadow(color: C.alarm.withValues(alpha: .45), blurRadius: 16)],
+                    ),
+                    child: const Center(
+                      child: Text('SOS', style: TextStyle(fontFamily: hud, fontWeight: FontWeight.w700, fontSize: 18, color: C.text)),
+                    ),
+                  ),
+                ),
+              ]),
             ),
-            child: Row(children: [
-              SizedBox(
-                width: 48,
-                height: 48,
-                child: Stack(fit: StackFit.expand, children: [
-                  CircularProgressIndicator(value: _c.value, strokeWidth: 4, color: C.alarm),
-                  const Icon(Icons.sos_rounded, color: C.alarm, size: 26),
-                ]),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Pánico', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.alarm)),
-                  Text(text, style: const TextStyle(color: C.muted)),
-                ]),
-              ),
-            ]),
-          ),
+            const SizedBox(height: 4),
+            const Text('MANTENER', style: TextStyle(fontFamily: hud, fontSize: 10.5, color: C.faint, letterSpacing: .8)),
+          ]),
         ),
       ),
     );

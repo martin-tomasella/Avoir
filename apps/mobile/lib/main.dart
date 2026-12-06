@@ -8,7 +8,7 @@ import 'bridge.dart';
 import 'config.dart';
 import 'screens/forms.dart';
 import 'screens/home.dart';
-import 'screens/map.dart';
+import 'screens/messages.dart';
 import 'screens/more.dart';
 import 'screens/tasks.dart';
 import 'service.dart';
@@ -56,17 +56,23 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _tab = 0;
+  Timer? _poll;
 
-  static const _titles = ['Inicio', 'Tareas', 'Formularios', 'Mapa', 'Más'];
+  static const _titles = ['Operación', 'Tareas', 'Formularios', 'Mensajes', 'Más'];
 
   @override
   void initState() {
     super.initState();
     svcError.addListener(_onError);
+    loadMessages(); // contador de no leídos
+    _poll = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_tab != 3) loadMessages();
+    });
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     svcError.removeListener(_onError);
     super.dispose();
   }
@@ -84,35 +90,34 @@ class _ShellState extends State<Shell> {
       0 => HomeScreen(openTab: (t) => setState(() => _tab = t)),
       1 => const TasksScreen(),
       2 => const FormsScreen(),
-      3 => const MapScreen(),
+      3 => const MessagesScreen(),
       _ => const MoreScreen(),
     };
     return Scaffold(
-      appBar: AppBar(
-        title: Row(children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(color: C.accent, borderRadius: BorderRadius.circular(7)),
-            child: const Center(
-                child: Text('A', style: TextStyle(color: C.accentInk, fontWeight: FontWeight.w700))),
-          ),
-          const SizedBox(width: 10),
-          Text(_titles[_tab], style: const TextStyle(fontWeight: FontWeight.w600)),
-        ]),
-      ),
-      body: SafeArea(top: false, child: body),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (t) => setState(() => _tab = t),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Inicio'),
-          NavigationDestination(icon: Icon(Icons.checklist_rounded), label: 'Tareas'),
-          NavigationDestination(
-              icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment_rounded), label: 'Formularios'),
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map_rounded), label: 'Mapa'),
-          NavigationDestination(icon: Icon(Icons.menu_rounded), label: 'Más'),
-        ],
+      // Operación tiene su propio encabezado de "consola".
+      appBar: _tab == 0 ? null : AppBar(title: Text(_titles[_tab].toUpperCase())),
+      body: SafeArea(top: _tab == 0, child: body),
+      bottomNavigationBar: ListenableBuilder(
+        listenable: Listenable.merge([latestMessage, lastSeenMessage]),
+        builder: (context, _) {
+          final unread = latestMessage.value > lastSeenMessage.value;
+          return NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (t) => setState(() => _tab = t),
+            destinations: [
+              const NavigationDestination(icon: Icon(Icons.radar_rounded), label: 'Operación'),
+              const NavigationDestination(icon: Icon(Icons.checklist_rounded), label: 'Tareas'),
+              const NavigationDestination(
+                  icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment_rounded), label: 'Formularios'),
+              NavigationDestination(
+                icon: Badge(isLabelVisible: unread, backgroundColor: C.alarm, child: const Icon(Icons.forum_outlined)),
+                selectedIcon: const Icon(Icons.forum_rounded),
+                label: 'Mensajes',
+              ),
+              const NavigationDestination(icon: Icon(Icons.menu_rounded), label: 'Más'),
+            ],
+          );
+        },
       ),
     );
   }
@@ -225,8 +230,8 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(width: 12),
                 const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Avoir Campo', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-                  Text('Gestión de recursos en campo', style: TextStyle(color: C.muted)),
+                  Text('AVOIR // CAMPO', style: TextStyle(fontFamily: hud, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
+                  Text('Comando de recursos en campo', style: TextStyle(color: C.muted)),
                 ]),
               ]),
               const SizedBox(height: 32),

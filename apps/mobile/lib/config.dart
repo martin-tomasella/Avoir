@@ -15,4 +15,4 @@ const collectorUrl = String.fromEnvironment(
 // ponytail: sin certificate pinning en el piloto; agregarlo (SecurityContext con
 // el CA/hash del colector) antes de producción.
 
-const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.3.0');
+const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: '0.4.0');
