@@ -37,7 +37,7 @@ const INSTALL = 'abcd1234efgh';
 test('healthz', async () => {
   const r = await fetch(base + '/healthz');
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { ok: true });
+  assert.equal((await r.json()).ok, true);
 });
 
 test('sin JWT → 401 sin llamar a Supabase', async () => {
@@ -104,4 +104,55 @@ test('register OK → {device_id}', async () => {
   assert.deepEqual(await r.json(), { device_id: '7f1c0000-0000-0000-0000-000000000001' });
   assert.equal(last!.url, '/rest/v1/rpc/register_app_device');
   assert.deepEqual(last!.body, { p_install: INSTALL });
+});
+
+test('rpc allowlist OK reenvía args, JWT y apikey', async () => {
+  reply = [200, [{ id: 't1' }]];
+  const r = await post('/v1/app/rpc/app_task_set_status', { p_task: 't1', p_status: 'done' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), [{ id: 't1' }]);
+  assert.equal(last!.url, '/rest/v1/rpc/app_task_set_status');
+  assert.equal(last!.headers.authorization, JWT);
+  assert.equal(last!.headers.apikey, 'anon-test');
+  assert.deepEqual(last!.body, { p_task: 't1', p_status: 'done' });
+});
+
+test('rpc fuera de allowlist → 404 sin llamar a Supabase', async () => {
+  last = null;
+  for (const n of ['ingest_app', 'app_my_tasks2', 'app_my_tasks/x', '..%2Fapp_forms']) {
+    const r = await post('/v1/app/rpc/' + n, {});
+    assert.equal(r.status, 404, n);
+  }
+  assert.equal(last, null);
+});
+
+test('rpc sin JWT → 401; body no objeto → 400; >256KB → 413', async () => {
+  last = null;
+  assert.equal((await post('/v1/app/rpc/app_forms', {}, null)).status, 401);
+  assert.equal((await post('/v1/app/rpc/app_forms', [1])).status, 400);
+  assert.equal((await post('/v1/app/rpc/app_forms', { x: 'a'.repeat(300_000) })).status, 413);
+  assert.equal(last, null);
+});
+
+test('rpc mapea errores: 22023→400, 42501→403, 5xx→502', async () => {
+  reply = [400, { code: '22023', message: 'bad' }];
+  assert.equal((await post('/v1/app/rpc/app_submit_form', {})).status, 400);
+  reply = [401, { code: '42501', message: 'forbidden' }];
+  assert.equal((await post('/v1/app/rpc/app_my_tasks', {})).status, 403);
+  reply = [500, { message: 'x' }];
+  assert.equal((await post('/v1/app/rpc/app_forms', {})).status, 502);
+});
+
+test('healthz con CORS y contadores sin datos personales', async () => {
+  const r = await fetch(base + '/healthz');
+  assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  const h: any = await r.json();
+  assert.equal(h.ok, true);
+  assert.equal(typeof h.uptime_s, 'number');
+  assert.equal(typeof h.version, 'string');
+  assert.ok(h.app.requests >= h.app.ok + h.app.errors - 0 && h.app.errors > 0 && h.app.ok > 0);
+  assert.equal(typeof h.app.last_ok_at, 'string');
+  assert.equal(typeof h.app.last_error, 'string');
+  assert.deepEqual(Object.keys(h.tcp).sort(), ['connections', 'listeners']);
+  assert.ok(!JSON.stringify(h).includes(INSTALL));
 });

@@ -3,9 +3,16 @@
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 
-type Config = { supabaseUrl: string; anonKey: string; trustProxy?: boolean };
+type Config = {
+  supabaseUrl: string; anonKey: string; trustProxy?: boolean;
+  tcpStats?: () => { listeners: number; connections: number };
+};
 
 const MAX_BODY = 256 * 1024;
+const APP_RPCS = new Set(['app_my_tasks', 'app_task_set_status', 'app_forms', 'app_submit_form']);
+const STARTED = Date.now();
+// Contadores para /healthz (la web muestra el estado del colector). Sin datos personales.
+const app = { requests: 0, ok: 0, errors: 0, last_ok_at: null as string | null, last_error_at: null as string | null, last_error: null as string | null };
 const MAX_MSGS = 500;
 const LIMIT_IP = 120; // req/min
 const LIMIT_INSTALL = 60; // req/min
@@ -73,19 +80,35 @@ export function createServer(cfg: Config): http.Server {
       if (e instanceof HttpError) [status, out] = [e.status, { error: e.message }];
       else console.error('unhandled', (e as Error)?.message);
     }
-    res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(out));
+    if (req.url?.startsWith('/v1/app/')) {
+      const now = new Date().toISOString();
+      app.requests++;
+      if (status < 400) { app.ok++; app.last_ok_at = now; }
+      else { app.errors++; app.last_error_at = now; app.last_error = `${status} ${(out as any)?.code ?? (out as any)?.error ?? ''}`.trim(); }
+    }
+    const cors = req.url === '/healthz' ? { 'Access-Control-Allow-Origin': '*' } : {};
+    res.writeHead(status, { 'Content-Type': 'application/json', ...cors }).end(JSON.stringify(out));
     // Una línea por request. Nunca JWT ni body.
     console.log(JSON.stringify({ m: req.method, p: req.url, s: status, ms: Math.round(performance.now() - t0), ip, install: mask(install) }));
 
     async function handle(): Promise<[number, unknown]> {
-      if (req.method === 'GET' && req.url === '/healthz') return [200, { ok: true }];
-      const route = req.method === 'POST' && (req.url === '/v1/app/register' ? 'register' : req.url === '/v1/app/ingest' ? 'ingest' : null);
+      if (req.method === 'GET' && req.url === '/healthz') {
+        return [200, { ok: true, uptime_s: Math.round((Date.now() - STARTED) / 1000), version: process.env.APP_VERSION ?? 'dev',
+          app, tcp: cfg.tcpStats?.() ?? { listeners: 0, connections: 0 } }];
+      }
+      const rpcName = req.url?.startsWith('/v1/app/rpc/') ? req.url.slice('/v1/app/rpc/'.length) : null;
+      const route = req.method === 'POST' && (req.url === '/v1/app/register' ? 'register' : req.url === '/v1/app/ingest' ? 'ingest'
+        : rpcName !== null && APP_RPCS.has(rpcName) ? 'rpc' : null);
       if (!route) return [404, { error: 'not_found' }];
       if (limited(`ip:${ip}`, LIMIT_IP)) return [429, { error: 'rate_limited' }];
       const auth = req.headers.authorization;
       if (!auth || !/^Bearer \S+$/.test(auth)) return [401, { error: 'missing_jwt' }];
 
       const body = await readJson(req);
+      if (route === 'rpc') {
+        if (!body || typeof body !== 'object' || Array.isArray(body)) return [400, { error: 'bad_args' }];
+        return rpc(cfg, rpcName!, auth, body);
+      }
       install = body?.install;
       if (typeof install !== 'string' || install.length < 8 || install.length > 64) return [400, { error: 'bad_install' }];
       if (limited(`install:${install}`, LIMIT_INSTALL)) return [429, { error: 'rate_limited' }];
