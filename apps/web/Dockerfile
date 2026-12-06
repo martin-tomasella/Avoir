@@ -1,3 +1,4 @@
+# Producción: Vercel (vercel.json, rama piloto). Este Dockerfile queda para EasyPanel o un servidor propio.
 # Build
 FROM node:22-alpine AS build
 WORKDIR /app
