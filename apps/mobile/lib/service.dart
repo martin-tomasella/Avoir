@@ -185,26 +185,32 @@ class AvoirTask extends TaskHandler {
   }
 
   Future<String?> _token() async {
-    var s = _session;
+    final s = _session;
     if (s == null) return null;
-    if (s.stale) {
-      try {
-        final n = await _supa.refresh(s.refresh);
-        if (n == null) {
-          // refresh revocado: hay que volver a ingresar; la cola espera.
-          _session = null;
-          _authLost = true;
-          await _prefs.remove('session');
-          unawaited(_evaluate());
-          return null;
-        }
-        _session = s = n;
-        await _prefs.setString('session', jsonEncode(n.toJson()));
-      } on Exception {
-        // sin red: va el token viejo; el colector responde 401 y la cola reintenta
+    if (!s.stale) return s.access;
+    // Un solo refresh a la vez: dos con el mismo refresh token pueden revocar la sesión.
+    return _refreshing ??= _refresh(s).whenComplete(() => _refreshing = null);
+  }
+
+  Future<String?>? _refreshing;
+
+  Future<String?> _refresh(Session s) async {
+    try {
+      final n = await _supa.refresh(s.refresh);
+      if (n == null) {
+        // refresh revocado: hay que volver a ingresar; la cola espera.
+        _session = null;
+        _authLost = true;
+        await _prefs.remove('session');
+        unawaited(_evaluate());
+        return null;
       }
+      _session = n;
+      await _prefs.setString('session', jsonEncode(n.toJson()));
+      return n.access;
+    } on Exception {
+      return s.access; // sin red: va el token viejo; el colector responde 401 y la cola reintenta
     }
-    return s.access;
   }
 
   void _push() {
