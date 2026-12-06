@@ -83,8 +83,12 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
           ]),
-          const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap')]),
         ],
+      ),
+      const Positioned(
+        left: 8,
+        bottom: 6,
+        child: Text('© OpenStreetMap', style: TextStyle(color: Colors.black87, fontSize: 11)),
       ),
       Positioned(
         right: 16,

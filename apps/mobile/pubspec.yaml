@@ -11,7 +11,6 @@ dependencies:
     sdk: flutter
   material_ui: ^1.1.0
   flutter_foreground_task: ^11.0.3
-  google_fonts: ^6.2.1
   flutter_map: ^8.1.1
   latlong2: ^0.9.1
   url_launcher: ^6.3.1
@@ -30,3 +29,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:  # IBM Plex Sans (OFL), la misma de la web
+    - family: IBMPlexSans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+        - asset: assets/fonts/IBMPlexSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSans-Bold.ttf
+          weight: 700

@@ -1,5 +1,4 @@
 // Mismo sistema visual que la web (apps/web/src/styles.css): carbón + acento fucsia.
-import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 class C {
@@ -23,6 +22,7 @@ class C {
 ThemeData avoirTheme() {
   final base = ThemeData(
     brightness: Brightness.dark,
+    fontFamily: 'IBMPlexSans',
     scaffoldBackgroundColor: C.bg,
     colorScheme: const ColorScheme.dark(
       primary: C.accent,
@@ -38,7 +38,7 @@ ThemeData avoirTheme() {
   );
   final r10 = BorderRadius.circular(10);
   return base.copyWith(
-    textTheme: GoogleFonts.ibmPlexSansTextTheme(base.textTheme).apply(bodyColor: C.text, displayColor: C.text),
+    textTheme: base.textTheme.apply(bodyColor: C.text, displayColor: C.text),
     appBarTheme: const AppBarTheme(
       backgroundColor: C.bg,
       foregroundColor: C.text,
