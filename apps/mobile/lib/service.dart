@@ -305,6 +305,7 @@ class AvoirTask extends TaskHandler {
       'auth_lost': _authLost,
       'email': _session?.email,
       'tracking': _tracker.tracking,
+      'me': _tracker.lastPos == null ? null : {'lat': _tracker.lastPos!.latitude, 'lon': _tracker.lastPos!.longitude},
       'in_hours': _schedule.active(now),
       'schedule': _schedule.assigned,
       'windows': _schedule.toJson()['windows'],

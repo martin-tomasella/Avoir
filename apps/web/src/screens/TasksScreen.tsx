@@ -14,10 +14,18 @@ type Task = {
   id: string; title: string | null; description: string | null; type: string | null; status: Status;
   asset_id: string | null; control_point_id: string | null; scheduled_at: string | null; form_template_id: string | null;
   started_at: string | null; finished_at: string | null; notes: string | null; created_at: string;
+  priority: Priority; type_id: string | null; number: number;
 };
+type Priority = "low" | "normal" | "high" | "critical";
+type TType = { id: string; name: string; color: string; form_template_id: string | null };
+const PRIORITY: [Priority, string, string][] = [["critical", "Crítica", "t-alarm"], ["high", "Alta", "t-recent"], ["normal", "Normal", "t-accent"], ["low", "Baja", "t-offline"]];
+const P_LABEL = Object.fromEntries(PRIORITY.map(([k, l]) => [k, l])) as Record<Priority, string>;
+const P_TAG = Object.fromEntries(PRIORITY.map(([k, , c]) => [k, c])) as Record<Priority, string>;
+const P_COLOR: Record<Priority, string> = { critical: "var(--alarm)", high: "var(--recent)", normal: "var(--accent)", low: "var(--line-strong)" };
+const ticket = (n: number) => `#${String(n).padStart(4, "0")}`;
 type Opt = { id: string; name: string };
 type Tpl = Opt & { published: boolean; schema: unknown };
-type Draft = { id?: string; status: Status; title: string; description: string; type: string; asset_id: string; control_point_id: string; scheduled: string; form_template_id: string };
+type Draft = { id?: string; status: Status; title: string; description: string; type_id: string; priority: Priority; asset_id: string; control_point_id: string; scheduled: string; form_template_id: string };
 
 const STATUS: [Status, string, string][] = [
   ["pending", "Pendiente", "t-offline"], ["assigned", "Asignada", "t-accent"], ["in_progress", "En curso", "t-recent"],
@@ -25,7 +33,7 @@ const STATUS: [Status, string, string][] = [
 ];
 const S_LABEL = Object.fromEntries(STATUS.map(([k, l]) => [k, l])) as Record<Status, string>;
 const S_TAG = Object.fromEntries(STATUS.map(([k, , c]) => [k, c])) as Record<Status, string>;
-const COLS = "id,title,description,type,status,asset_id,control_point_id,scheduled_at,form_template_id,started_at,finished_at,notes,created_at";
+const COLS = "id,title,description,type,status,asset_id,control_point_id,scheduled_at,form_template_id,started_at,finished_at,notes,created_at,priority,type_id,number";
 const MAX = 500;
 
 const toLocal = (iso: string | null) => iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
@@ -40,6 +48,7 @@ export default function TasksScreen() {
   const [assets, setAssets] = useState<Opt[]>([]);
   const [points, setPoints] = useState<Opt[]>([]);
   const [tpls, setTpls] = useState<Tpl[]>([]);
+  const [ttypes, setTtypes] = useState<TType[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<"board" | "list">("board");
   const [fStatus, setFStatus] = useState<Status | "">("");
@@ -61,7 +70,9 @@ export default function TasksScreen() {
       supabase.from("asset").select("id,person_name,alias").eq("active", true).order("person_name"),
       supabase.from("control_point").select("id,name").order("name"),
       supabase.from("form_template").select("id,name,published,schema").order("name"),
-    ]).then(([a, c, f]) => {
+      supabase.from("task_type").select("id,name,color,form_template_id").order("name"),
+    ]).then(([a, c, f, tt]) => {
+      setTtypes((tt.data ?? []) as TType[]);
       setAssets((a.data ?? []).map((x) => ({ id: x.id, name: assetName(x) })));
       setPoints(c.data ?? []);
       setTpls((f.data ?? []) as Tpl[]);
@@ -80,18 +91,20 @@ export default function TasksScreen() {
   const list = (tasks ?? []).filter((x) =>
     (!fAsset || x.asset_id === fAsset) && (!fDay || (x.scheduled_at && dayKey(x.scheduled_at) === fDay)) &&
     (view === "board" || !fStatus || x.status === fStatus));
+  const prio = (x: Task) => PRIORITY.findIndex(([k]) => k === x.priority);
   const byStatus = (s: Status) => list.filter((x) => x.status === s)
-    .sort((a, b) => (a.scheduled_at ?? "9").localeCompare(b.scheduled_at ?? "9") || b.created_at.localeCompare(a.created_at));
+    .sort((a, b) => prio(a) - prio(b) || (a.scheduled_at ?? "9").localeCompare(b.scheduled_at ?? "9") || b.created_at.localeCompare(a.created_at));
+  const tName = useMemo(() => new Map(ttypes.map((x) => [x.id, x])), [ttypes]);
   const current = tasks?.find((x) => x.id === sel) ?? null;
 
   function startNew() {
     setSel(null); setErr(null);
-    setDraft({ status: "pending", title: "", description: "", type: "", asset_id: fAsset, control_point_id: "", scheduled: "", form_template_id: "" });
+    setDraft({ status: "pending", title: "", description: "", type_id: "", priority: "normal", asset_id: fAsset, control_point_id: "", scheduled: "", form_template_id: "" });
   }
   function startEdit(x: Task) {
     setErr(null);
     setDraft({
-      id: x.id, status: x.status, title: x.title ?? "", description: x.description ?? "", type: x.type ?? "", asset_id: x.asset_id ?? "",
+      id: x.id, status: x.status, title: x.title ?? "", description: x.description ?? "", type_id: x.type_id ?? "", priority: x.priority, asset_id: x.asset_id ?? "",
       control_point_id: x.control_point_id ?? "", scheduled: toLocal(x.scheduled_at), form_template_id: x.form_template_id ?? "",
     });
   }
@@ -99,7 +112,8 @@ export default function TasksScreen() {
 
   async function save(d: Draft): Promise<string | null> {
     const body = {
-      title: d.title.trim(), description: d.description.trim() || null, type: d.type.trim() || null,
+      title: d.title.trim(), description: d.description.trim() || null,
+      type_id: d.type_id || null, type: tName.get(d.type_id)?.name ?? null, priority: d.priority,
       asset_id: d.asset_id || null, control_point_id: d.control_point_id || null, form_template_id: d.form_template_id || null,
       scheduled_at: d.scheduled ? new Date(d.scheduled).toISOString() : null,
       // Asignar un activo pasa la tarea a "asignada"; quitarlo la devuelve a "pendiente".
@@ -122,8 +136,7 @@ export default function TasksScreen() {
     if (!error) loadTasks();
   }
 
-  const types = [...new Set((tasks ?? []).map((x) => x.type).filter(Boolean))] as string[];
-  const panel = draft ? <TaskEditor key={draft.id ?? "new"} draft={draft} assets={assets} points={points} tpls={tpls} types={types} onSave={save} onClose={() => setDraft(null)} />
+  const panel = draft ? <TaskEditor key={draft.id ?? "new"} draft={draft} assets={assets} points={points} tpls={tpls} types={ttypes} onSave={save} onClose={() => setDraft(null)} />
     : current ? <TaskDetail key={current.id} t={current} asset={aName.get(current.asset_id ?? "")} place={pName.get(current.control_point_id ?? "")}
         tpl={tpls.find((f) => f.id === current.form_template_id)} edit={edit} onEdit={() => startEdit(current)} onCancel={() => cancel(current)} onClose={() => setSel(null)} />
     : null;
@@ -171,7 +184,7 @@ export default function TasksScreen() {
                 <section key={s} className="col" aria-label={label}>
                   <h2><span className={`tag ${S_TAG[s]}`}>{label}</span><span className="count">{items.length}</span></h2>
                   {!items.length && <p className="muted">Nada por acá.</p>}
-                  {items.map((x) => <TaskCard key={x.id} t={x} on={sel === x.id} asset={aName.get(x.asset_id ?? "")} place={pName.get(x.control_point_id ?? "")} onClick={() => pick(x)} />)}
+                  {items.map((x) => <TaskCard key={x.id} t={x} tt={tName.get(x.type_id ?? "")} on={sel === x.id} asset={aName.get(x.asset_id ?? "")} place={pName.get(x.control_point_id ?? "")} onClick={() => pick(x)} />)}
                 </section>
               );
             })}
@@ -181,11 +194,13 @@ export default function TasksScreen() {
             {!list.length ? <Empty icon={ListChecks} title="Ninguna tarea coincide">Probá con otros filtros.</Empty> : (
               <div className="tbl-wrap">
                 <table className="tbl">
-                  <thead><tr><th>Tarea</th><th>Estado</th><th>Activo</th><th>Lugar</th><th>Programada</th></tr></thead>
+                  <thead><tr><th>Ticket</th><th>Tarea</th><th>Prioridad</th><th>Estado</th><th>Activo</th><th>Lugar</th><th>Programada</th></tr></thead>
                   <tbody>
                     {[...list].sort((a, b) => (b.scheduled_at ?? b.created_at).localeCompare(a.scheduled_at ?? a.created_at)).map((x) => (
                       <tr key={x.id} className={"pick-row" + (sel === x.id ? " sel" : "")} onClick={() => pick(x)}>
+                        <td className="num">{ticket(x.number)}</td>
                         <td><button className="rowbtn" onClick={(e) => { e.stopPropagation(); pick(x); }}><b>{x.title || "Sin título"}</b></button>{x.type && <div className="small muted">{x.type}</div>}</td>
+                        <td><span className={`tag ${P_TAG[x.priority]}`}>{P_LABEL[x.priority]}</span></td>
                         <td><span className={`tag ${S_TAG[x.status]}`}>{S_LABEL[x.status]}</span></td>
                         <td>{aName.get(x.asset_id ?? "") ?? <span className="muted">Sin asignar</span>}</td>
                         <td>{pName.get(x.control_point_id ?? "") ?? <span className="muted">—</span>}</td>
@@ -204,11 +219,14 @@ export default function TasksScreen() {
   );
 }
 
-function TaskCard({ t, on, asset, place, onClick }: { t: Task; on: boolean; asset?: string; place?: string; onClick: () => void }) {
+function TaskCard({ t, tt, on, asset, place, onClick }: { t: Task; tt?: TType; on: boolean; asset?: string; place?: string; onClick: () => void }) {
   const late = open(t.status) && t.scheduled_at && new Date(t.scheduled_at).getTime() < Date.now();
   return (
-    <button className={"tcard" + (on ? " on" : "") + (late ? " late" : "")} onClick={onClick} aria-current={on ? "true" : undefined}>
+    <button className={"tcard" + (on ? " on" : "") + (late ? " late" : "")} onClick={onClick} aria-current={on ? "true" : undefined}
+            style={{ borderLeft: `3px solid ${P_COLOR[t.priority]}` }}>
+      <span className="num" style={{ color: tt?.color ?? "var(--muted)", fontWeight: 600 }}>{ticket(t.number)} · {(tt?.name ?? t.type ?? "Tarea").toUpperCase()}</span>
       <b>{t.title || "Sin título"}</b>
+      {t.priority !== "normal" && <span className={`tag ${P_TAG[t.priority]}`} style={{ alignSelf: "flex-start" }}>{P_LABEL[t.priority]}</span>}
       <span><User size={12} aria-hidden="true" />{asset ?? "Sin asignar"}</span>
       {place && <span><MapPin size={12} aria-hidden="true" />{place}</span>}
       {t.scheduled_at && <span className="when num"><Clock size={12} aria-hidden="true" />{when(t.scheduled_at)}{late ? " · atrasada" : ""}</span>}
@@ -217,7 +235,7 @@ function TaskCard({ t, on, asset, place, onClick }: { t: Task; on: boolean; asse
 }
 
 function TaskEditor({ draft, assets, points, tpls, types, onSave, onClose }: {
-  draft: Draft; assets: Opt[]; points: Opt[]; tpls: Tpl[]; types: string[]; onSave: (d: Draft) => Promise<string | null>; onClose: () => void;
+  draft: Draft; assets: Opt[]; points: Opt[]; tpls: Tpl[]; types: TType[]; onSave: (d: Draft) => Promise<string | null>; onClose: () => void;
 }) {
   const [d, setD] = useState(draft);
   const [busy, setBusy] = useState(false);
@@ -242,10 +260,24 @@ function TaskEditor({ draft, assets, points, tpls, types, onSave, onClose }: {
         <label className="field"><span>Título</span><input value={d.title} onChange={set("title")} maxLength={140} required placeholder="Ej.: Ronda nocturna en depósito" autoFocus /></label>
         <label className="field"><span>Descripción</span><textarea value={d.description} onChange={set("description")} maxLength={2000} placeholder="Qué hay que hacer y cualquier dato útil" /></label>
         <div className="two">
-          <label className="field"><span>Tipo</span><input value={d.type} onChange={set("type")} maxLength={60} list="task-types" placeholder="Ej.: Ronda" /></label>
-          <label className="field"><span>Programada para</span><input type="datetime-local" value={d.scheduled} onChange={set("scheduled")} /></label>
+          <label className="field"><span>Tipología</span>
+            <select value={d.type_id} onChange={(e) => {
+              const tt = types.find((x) => x.id === e.target.value);
+              // el formulario de la tipología se propone si la tarea no tiene uno
+              setD({ ...d, type_id: e.target.value, form_template_id: d.form_template_id || tt?.form_template_id || "" });
+            }}>
+              <option value="">Sin tipología</option>
+              {types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+            {!types.length && <span className="hint">Creá tipologías en Tipos de tarea.</span>}
+          </label>
+          <label className="field"><span>Prioridad</span>
+            <select value={d.priority} onChange={set("priority")}>
+              {PRIORITY.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </label>
         </div>
-        <datalist id="task-types">{types.map((x) => <option key={x} value={x} />)}</datalist>
+        <label className="field"><span>Programada para</span><input type="datetime-local" value={d.scheduled} onChange={set("scheduled")} /></label>
         <label className="field"><span>Activo</span>
           <select value={d.asset_id} onChange={set("asset_id")}>
             <option value="">Sin asignar</option>

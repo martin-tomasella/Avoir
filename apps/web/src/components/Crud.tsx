@@ -10,12 +10,12 @@ import { Empty, PageHead } from "./ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
-export type RefKind = "asset" | "client" | "portfolio" | "control_point" | "product";
+export type RefKind = "asset" | "client" | "portfolio" | "control_point" | "product" | "form_template";
 export type Refs = Record<RefKind, Map<string, string>>;
 export type Field = {
   key: string;
   label: string;
-  type: "text" | "textarea" | "number" | "select" | "date" | "datetime" | "ref" | "bool";
+  type: "text" | "textarea" | "number" | "select" | "date" | "datetime" | "ref" | "bool" | "color";
   required?: boolean;
   options?: [string, string][];
   ref?: RefKind;
@@ -33,9 +33,10 @@ const REF_SRC: Record<RefKind, [string, string, (r: Row) => string]> = {
   portfolio: ["portfolio", "id,name", (r) => r.name],
   control_point: ["control_point", "id,name", (r) => r.name],
   product: ["product", "id,name", (r) => r.name],
+  form_template: ["form_template", "id,name", (r) => r.name],
 };
 
-const EMPTY_REFS = (): Refs => ({ asset: new Map(), client: new Map(), portfolio: new Map(), control_point: new Map(), product: new Map() });
+const EMPTY_REFS = (): Refs => ({ asset: new Map(), client: new Map(), portfolio: new Map(), control_point: new Map(), product: new Map(), form_template: new Map() });
 
 /** Carga los nombres de las tablas referenciadas (id → nombre). */
 export function useRefs(kinds: RefKind[]): Refs {
@@ -232,7 +233,7 @@ function FieldInput({ f, value, onChange, refs }: { f: Field; value: unknown; on
       </label>
     );
   }
-  const type = f.type === "datetime" ? "datetime-local" : f.type === "number" ? "number" : f.type === "date" ? "date" : "text";
+  const type = f.type === "datetime" ? "datetime-local" : f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "color" ? "color" : "text";
   return (
     <label className="field">{label}
       <input type={type} step={f.type === "number" ? "any" : undefined} value={v} onChange={(e) => onChange(e.target.value)}

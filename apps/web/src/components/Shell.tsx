@@ -3,7 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Map as MapIcon, Siren, Route as RouteIcon, ListChecks, ClipboardList, Truck, Hexagon, MapPin,
   CalendarClock, Users, Activity, LogOut, Sun, Moon, PanelLeftClose, PanelLeftOpen, Menu, type LucideIcon,
-  UserCheck, MessageSquare, Building2, CalendarCheck, Package, ShoppingCart, TrendingUp, BarChart3,
+  Tags, UserCheck, MessageSquare, Building2, CalendarCheck, Package, ShoppingCart, TrendingUp, BarChart3,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { FleetProvider, useFleet } from "../lib/fleet";
@@ -31,6 +31,7 @@ const ProductsScreen = lazy(() => import("../screens/ProductsScreen"));
 const OrdersScreen = lazy(() => import("../screens/OrdersScreen"));
 const OpportunitiesScreen = lazy(() => import("../screens/OpportunitiesScreen"));
 const ReportsScreen = lazy(() => import("../screens/ReportsScreen"));
+const TaskTypesScreen = lazy(() => import("../screens/TaskTypesScreen"));
 
 type Item = { k: string; label: string; icon: LucideIcon };
 const NAV: { grp: string; items: Item[] }[] = [
@@ -59,6 +60,7 @@ const NAV: { grp: string; items: Item[] }[] = [
     { k: "activos", label: "Activos", icon: Truck },
     { k: "geozonas", label: "Geozonas", icon: Hexagon },
     { k: "puntos", label: "Puntos de control", icon: MapPin },
+    { k: "tipos", label: "Tipos de tarea", icon: Tags },
     { k: "jornadas", label: "Jornadas", icon: CalendarClock },
     { k: "usuarios", label: "Usuarios", icon: Users },
   ]},
@@ -146,6 +148,7 @@ function Frame({ session }: { session: Session }) {
             : item.k === "pedidos" ? <OrdersScreen />
             : item.k === "oportunidades" ? <OpportunitiesScreen />
             : item.k === "reportes" ? <ReportsScreen />
+            : item.k === "tipos" ? <TaskTypesScreen />
             : <AssetsScreen />}
         </Suspense>
       </main>

@@ -1322,11 +1322,14 @@ export type Database = {
           geofence: NonNullable<Json>
           id: string
           notes: string | null
+          number: number
+          priority: string
           scheduled_at: string | null
           started_at: string | null
           status: Database["public"]["Enums"]["task_status"]
           title: string | null
           type: string | null
+          type_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1340,11 +1343,14 @@ export type Database = {
           geofence?: NonNullable<Json>
           id?: string
           notes?: string | null
+          number?: number
+          priority?: string
           scheduled_at?: string | null
           started_at?: string | null
           status?: Database["public"]["Enums"]["task_status"]
           title?: string | null
           type?: string | null
+          type_id?: string | null
         }
         Update: {
           asset_id?: string | null
@@ -1357,11 +1363,14 @@ export type Database = {
           geofence?: NonNullable<Json>
           id?: string
           notes?: string | null
+          number?: number
+          priority?: string
           scheduled_at?: string | null
           started_at?: string | null
           status?: Database["public"]["Enums"]["task_status"]
           title?: string | null
           type?: string | null
+          type_id?: string | null
         }
         Relationships: [
           {
@@ -1394,6 +1403,59 @@ export type Database = {
           },
           {
             foreignKeyName: "task_form_template_id_fkey"
+            columns: ["form_template_id"]
+            isOneToOne: false
+            referencedRelation: "form_template"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_type_id_fkey"
+            columns: ["type_id"]
+            isOneToOne: false
+            referencedRelation: "task_type"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      task_type: {
+        Row: {
+          color: string
+          company_id: string
+          created_at: string
+          form_template_id: string | null
+          icon: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          color?: string
+          company_id: string
+          created_at?: string
+          form_template_id?: string | null
+          icon?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          color?: string
+          company_id?: string
+          created_at?: string
+          form_template_id?: string | null
+          icon?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_type_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "task_type_form_template_id_fkey"
             columns: ["form_template_id"]
             isOneToOne: false
             referencedRelation: "form_template"
@@ -1753,6 +1815,7 @@ export type Database = {
           }
       app_forms: { Args: Record<PropertyKey, never>; Returns: Json }
       app_messages: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_messages_read: { Args: { p_upto: number }; Returns: Json }
       app_my_schedule: { Args: Record<PropertyKey, never>; Returns: Json }
       app_my_tasks: { Args: Record<PropertyKey, never>; Returns: Json }
       app_my_visits: { Args: Record<PropertyKey, never>; Returns: Json }
