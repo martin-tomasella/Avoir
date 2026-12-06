@@ -876,6 +876,42 @@ export type Database = {
           },
         ]
       }
+      schedule_exception: {
+        Row: {
+          asset_id: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          id: string
+          kind: string
+          note: string | null
+          starts_at: string
+        }
+        Insert: {
+          asset_id?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          ends_at: string
+          id?: string
+          kind: string
+          note?: string | null
+          starts_at: string
+        }
+        Update: {
+          asset_id?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          starts_at?: string
+        }
+        Relationships: []
+      }
       work_schedule: {
         Row: {
           auto_end: boolean

@@ -110,7 +110,95 @@ export default function SchedulesScreen() {
         </section>
         {draft && <Editor key={draft.id ?? "new"} draft={draft} assets={assets} onSave={save} onDelete={remove} onClose={() => setDraft(null)} />}
       </div>
+      <Exceptions edit={edit} assets={assets} companyId={me.company_id} />
     </div>
+  );
+}
+
+// Excepciones al horario: las carga la empresa, no el empleado. La app las recibe ya
+// aplicadas (app_my_schedule): feriado/ausencia/licencia cortan el seguimiento, "extra" lo suma.
+type Kind = "holiday" | "absence" | "leave" | "extra";
+type Exc = { id: string; asset_id: string | null; kind: Kind; starts_at: string; ends_at: string; note: string | null };
+const KIND: Record<Kind, string> = { holiday: "Feriado", absence: "Ausencia", leave: "Licencia", extra: "Horas extra" };
+const fmt = (t: string) => new Date(t).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
+
+function Exceptions({ edit, assets, companyId }: { edit: boolean; assets: Asset[]; companyId: string | null | undefined }) {
+  const [rows, setRows] = useState<Exc[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const [f, setF] = useState({ kind: "holiday" as Kind, asset_id: "", from: "", to: "", note: "" });
+
+  async function load() {
+    const { data, error } = await supabase.from("schedule_exception").select("id,asset_id,kind,starts_at,ends_at,note")
+      .gte("ends_at", new Date(Date.now() - 7 * 864e5).toISOString()).order("starts_at");
+    setErr(errText(error));
+    setRows((data ?? []) as Exc[]);
+  }
+  useEffect(() => { load(); }, []);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (new Date(f.to) <= new Date(f.from)) return setErr("El fin tiene que ser posterior al inicio.");
+    const { error } = await supabase.from("schedule_exception").insert({
+      company_id: companyId!, kind: f.kind, asset_id: f.asset_id || null, note: f.note.trim() || null,
+      starts_at: new Date(f.from).toISOString(), ends_at: new Date(f.to).toISOString(),
+    });
+    if (error) return setErr(errText(error));
+    setErr(null);
+    setF({ ...f, from: "", to: "", note: "" });
+    load();
+  }
+
+  async function del(x: Exc) {
+    if (!confirm(`¿Borrar ${KIND[x.kind].toLowerCase()} del ${fmt(x.starts_at)}?`)) return;
+    const { error } = await supabase.from("schedule_exception").delete().eq("id", x.id);
+    if (error) return setErr(errText(error));
+    load();
+  }
+
+  const who = (id: string | null) => (id ? assetName(assets.find((a) => a.id === id)) : "Toda la empresa");
+  return (
+    <section className="card" style={{ marginTop: 16 }}>
+      <header style={{ padding: "12px 16px" }}>
+        <h2>Excepciones</h2>
+        <p className="hint">Feriados, ausencias y licencias cortan el seguimiento; las horas extra lo suman. El empleado no puede cargarlas.</p>
+      </header>
+      {err && <div className="inline-err" role="alert">{err}</div>}
+      {edit && (
+        <form className="form" onSubmit={add} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "end", padding: "0 16px 12px" }}>
+          <label className="field"><span>Tipo</span>
+            <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Kind })}>
+              {(Object.keys(KIND) as Kind[]).map((k) => <option key={k} value={k}>{KIND[k]}</option>)}
+            </select>
+          </label>
+          <label className="field"><span>A quién</span>
+            <select value={f.asset_id} onChange={(e) => setF({ ...f, asset_id: e.target.value })}>
+              <option value="">Toda la empresa</option>
+              {assets.map((a) => <option key={a.id} value={a.id}>{assetName(a)}</option>)}
+            </select>
+          </label>
+          <label className="field"><span>Desde</span><input type="datetime-local" required value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+          <label className="field"><span>Hasta</span><input type="datetime-local" required value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+          <label className="field"><span>Nota</span><input value={f.note} maxLength={120} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Opcional" /></label>
+          <button className="btn primary"><Plus size={15} /> Agregar</button>
+        </form>
+      )}
+      {!rows.length ? <p className="hint" style={{ padding: "0 16px 16px" }}>Sin excepciones próximas.</p> : (
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>Tipo</th><th>A quién</th><th>Desde</th><th>Hasta</th><th>Nota</th>{edit && <th />}</tr></thead>
+            <tbody>
+              {rows.map((x) => (
+                <tr key={x.id}>
+                  <td>{KIND[x.kind]}</td><td>{who(x.asset_id)}</td><td className="num">{fmt(x.starts_at)}</td><td className="num">{fmt(x.ends_at)}</td>
+                  <td className="muted">{x.note}</td>
+                  {edit && <td className="r"><button className="icon-btn" onClick={() => del(x)} aria-label="Borrar excepción"><Trash2 size={15} /></button></td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }
 
