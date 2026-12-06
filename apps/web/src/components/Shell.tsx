@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Map as MapIcon, Siren, Route as RouteIcon, ListChecks, ClipboardList, Truck, Hexagon, MapPin,
   CalendarClock, Users, Activity, LogOut, Sun, Moon, PanelLeftClose, PanelLeftOpen, Menu, type LucideIcon,
+  UserCheck, MessageSquare, Building2, CalendarCheck, Package, ShoppingCart, TrendingUp, BarChart3,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { FleetProvider, useFleet } from "../lib/fleet";
@@ -22,6 +23,14 @@ const GeozonesScreen = lazy(() => import("../screens/GeozonesScreen"));
 const PointsScreen = lazy(() => import("../screens/PointsScreen"));
 const SchedulesScreen = lazy(() => import("../screens/SchedulesScreen"));
 const UsersScreen = lazy(() => import("../screens/UsersScreen"));
+const AttendanceScreen = lazy(() => import("../screens/AttendanceScreen"));
+const MessagesScreen = lazy(() => import("../screens/MessagesScreen"));
+const ClientsScreen = lazy(() => import("../screens/ClientsScreen"));
+const VisitsScreen = lazy(() => import("../screens/VisitsScreen"));
+const ProductsScreen = lazy(() => import("../screens/ProductsScreen"));
+const OrdersScreen = lazy(() => import("../screens/OrdersScreen"));
+const OpportunitiesScreen = lazy(() => import("../screens/OpportunitiesScreen"));
+const ReportsScreen = lazy(() => import("../screens/ReportsScreen"));
 
 type Item = { k: string; label: string; icon: LucideIcon };
 const NAV: { grp: string; items: Item[] }[] = [
@@ -33,6 +42,18 @@ const NAV: { grp: string; items: Item[] }[] = [
   { grp: "Campo", items: [
     { k: "tareas", label: "Tareas", icon: ListChecks },
     { k: "formularios", label: "Formularios", icon: ClipboardList },
+    { k: "asistencia", label: "Asistencia", icon: UserCheck },
+    { k: "mensajes", label: "Mensajes", icon: MessageSquare },
+  ]},
+  { grp: "Comercial", items: [
+    { k: "clientes", label: "Clientes", icon: Building2 },
+    { k: "visitas", label: "Visitas", icon: CalendarCheck },
+    { k: "productos", label: "Productos", icon: Package },
+    { k: "pedidos", label: "Pedidos", icon: ShoppingCart },
+    { k: "oportunidades", label: "Oportunidades", icon: TrendingUp },
+  ]},
+  { grp: "Análisis", items: [
+    { k: "reportes", label: "Reportes", icon: BarChart3 },
   ]},
   { grp: "Configuración", items: [
     { k: "activos", label: "Activos", icon: Truck },
@@ -117,6 +138,14 @@ function Frame({ session }: { session: Session }) {
             : item.k === "puntos" ? <PointsScreen />
             : item.k === "jornadas" ? <SchedulesScreen />
             : item.k === "usuarios" ? <UsersScreen />
+            : item.k === "asistencia" ? <AttendanceScreen />
+            : item.k === "mensajes" ? <MessagesScreen />
+            : item.k === "clientes" ? <ClientsScreen />
+            : item.k === "visitas" ? <VisitsScreen />
+            : item.k === "productos" ? <ProductsScreen />
+            : item.k === "pedidos" ? <OrdersScreen />
+            : item.k === "oportunidades" ? <OpportunitiesScreen />
+            : item.k === "reportes" ? <ReportsScreen />
             : <AssetsScreen />}
         </Suspense>
       </main>

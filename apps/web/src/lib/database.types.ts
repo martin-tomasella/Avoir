@@ -32,6 +32,7 @@ export type Database = {
           status: Database["public"]["Enums"]["alarm_status"]
           type: string
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
           assigned_at?: string | null
@@ -68,13 +69,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "alarm_device_id_fkey"
-            columns: ["device_id"]
-            isOneToOne: false
-            referencedRelation: "device"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "alarm_asset_id_fkey"
             columns: ["asset_id"]
             isOneToOne: false
@@ -96,6 +90,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "alarm_device_id_fkey"
+            columns: ["device_id"]
+            isOneToOne: false
+            referencedRelation: "device"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "alarm_operator_id_fkey"
             columns: ["operator_id"]
             isOneToOne: false
@@ -114,6 +115,7 @@ export type Database = {
           id: string
           role: Database["public"]["Enums"]["user_role"]
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           company_id?: string | null
@@ -149,19 +151,20 @@ export type Database = {
           cargo: string | null
           company_id: string
           created_at: string
-          extra: Json
+          extra: NonNullable<Json>
           group_id: string | null
           id: string
           person_name: string | null
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           alias?: string | null
           cargo?: string | null
           company_id: string
           created_at?: string
-          extra?: Json
+          extra?: NonNullable<Json>
           group_id?: string | null
           id?: string
           person_name?: string | null
@@ -173,7 +176,7 @@ export type Database = {
           cargo?: string | null
           company_id?: string
           created_at?: string
-          extra?: Json
+          extra?: NonNullable<Json>
           group_id?: string | null
           id?: string
           person_name?: string | null
@@ -201,6 +204,7 @@ export type Database = {
           asset_id: string
           schedule_id: string
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           schedule_id: string
@@ -233,6 +237,77 @@ export type Database = {
           },
         ]
       }
+      client: {
+        Row: {
+          active: boolean
+          address: string | null
+          company_id: string
+          contact: string | null
+          control_point_id: string | null
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          notes: string | null
+          phone: string | null
+          portfolio_id: string | null
+          tax_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          address?: string | null
+          company_id: string
+          contact?: string | null
+          control_point_id?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          phone?: string | null
+          portfolio_id?: string | null
+          tax_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          address?: string | null
+          company_id?: string
+          contact?: string | null
+          control_point_id?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          phone?: string | null
+          portfolio_id?: string | null
+          tax_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_control_point_id_fkey"
+            columns: ["control_point_id"]
+            isOneToOne: false
+            referencedRelation: "control_point"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_portfolio_id_fkey"
+            columns: ["portfolio_id"]
+            isOneToOne: false
+            referencedRelation: "portfolio"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company: {
         Row: {
           active: boolean
@@ -240,16 +315,17 @@ export type Database = {
           created_at: string
           id: string
           name: string
-          settings: Json
+          settings: NonNullable<Json>
           timezone: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           country?: string | null
           created_at?: string
           id?: string
           name: string
-          settings?: Json
+          settings?: NonNullable<Json>
           timezone?: string
         }
         Update: {
@@ -258,7 +334,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
-          settings?: Json
+          settings?: NonNullable<Json>
           timezone?: string
         }
         Relationships: []
@@ -269,17 +345,18 @@ export type Database = {
           created_at: string
           geom: unknown
           id: string
-          meta: Json
+          meta: NonNullable<Json>
           name: string
           radius_m: number
           type: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
           geom: unknown
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           name: string
           radius_m?: number
           type?: string | null
@@ -289,7 +366,7 @@ export type Database = {
           created_at?: string
           geom?: unknown
           id?: string
-          meta?: Json
+          meta?: NonNullable<Json>
           name?: string
           radius_m?: number
           type?: string | null
@@ -317,10 +394,11 @@ export type Database = {
           model: string | null
           os: string | null
           protocol: string | null
-          status: Json
+          status: NonNullable<Json>
           status_at: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           asset_id?: string | null
@@ -333,7 +411,7 @@ export type Database = {
           model?: string | null
           os?: string | null
           protocol?: string | null
-          status?: Json
+          status?: NonNullable<Json>
           status_at?: string | null
           user_id?: string | null
         }
@@ -349,7 +427,7 @@ export type Database = {
           model?: string | null
           os?: string | null
           protocol?: string | null
-          status?: Json
+          status?: NonNullable<Json>
           status_at?: string | null
           user_id?: string | null
         }
@@ -392,10 +470,11 @@ export type Database = {
           device_id: string | null
           geom: unknown
           id: number
-          payload: Json
+          payload: NonNullable<Json>
           ts: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
           company_id: string
@@ -403,7 +482,7 @@ export type Database = {
           device_id?: string | null
           geom?: unknown
           id?: never
-          payload?: Json
+          payload?: NonNullable<Json>
           ts: string
           type: string
         }
@@ -414,7 +493,7 @@ export type Database = {
           device_id?: string | null
           geom?: unknown
           id?: never
-          payload?: Json
+          payload?: NonNullable<Json>
           ts?: string
           type?: string
         }
@@ -449,45 +528,103 @@ export type Database = {
           },
         ]
       }
+      event_review: {
+        Row: {
+          company_id: string
+          event_id: number
+          exception_id: string | null
+          reviewed_at: string
+          reviewed_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          event_id: number
+          exception_id?: string | null
+          reviewed_at?: string
+          reviewed_by?: string | null
+          status: string
+        }
+        Update: {
+          company_id?: string
+          event_id?: number
+          exception_id?: string | null
+          reviewed_at?: string
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_review_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_review_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "event"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_review_exception_id_fkey"
+            columns: ["exception_id"]
+            isOneToOne: false
+            referencedRelation: "schedule_exception"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_review_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "app_user"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       form_submission: {
         Row: {
           asset_id: string | null
+          client_id: string | null
           company_id: string
-          data: Json
-          files: Json
+          data: NonNullable<Json>
+          files: NonNullable<Json>
           geom: unknown
           id: string
+          task_id: string | null
           template_id: string
           ts: string
           user_id: string | null
-          task_id: string | null
-          client_id: string | null
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
+          client_id?: string | null
           company_id: string
-          data?: Json
-          files?: Json
+          data?: NonNullable<Json>
+          files?: NonNullable<Json>
           geom?: unknown
           id?: string
+          task_id?: string | null
           template_id: string
           ts?: string
           user_id?: string | null
-          task_id?: string | null
-          client_id?: string | null
         }
         Update: {
           asset_id?: string | null
+          client_id?: string | null
           company_id?: string
-          data?: Json
-          files?: Json
+          data?: NonNullable<Json>
+          files?: NonNullable<Json>
           geom?: unknown
           id?: string
+          task_id?: string | null
           template_id?: string
           ts?: string
           user_id?: string | null
-          task_id?: string | null
-          client_id?: string | null
         }
         Relationships: [
           {
@@ -509,6 +646,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "form_submission_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "task"
             referencedColumns: ["id"]
           },
           {
@@ -534,15 +678,16 @@ export type Database = {
           id: string
           name: string
           published: boolean
-          schema: Json
+          schema: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
           id?: string
           name: string
           published?: boolean
-          schema?: Json
+          schema?: NonNullable<Json>
         }
         Update: {
           company_id?: string
@@ -550,7 +695,7 @@ export type Database = {
           id?: string
           name?: string
           published?: boolean
-          schema?: Json
+          schema?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -570,8 +715,9 @@ export type Database = {
           geom: unknown
           id: string
           name: string
-          rules: Json
+          rules: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           company_id: string
@@ -579,7 +725,7 @@ export type Database = {
           geom: unknown
           id?: string
           name: string
-          rules?: Json
+          rules?: NonNullable<Json>
         }
         Update: {
           active?: boolean
@@ -588,7 +734,7 @@ export type Database = {
           geom?: unknown
           id?: string
           name?: string
-          rules?: Json
+          rules?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -607,6 +753,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -641,6 +788,7 @@ export type Database = {
           rejected: number
           source: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           company_id: string
@@ -665,11 +813,187 @@ export type Database = {
         }
         Relationships: []
       }
+      message: {
+        Row: {
+          asset_id: string | null
+          body: string
+          company_id: string
+          created_at: string
+          from_user: string | null
+          id: number
+          read_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id?: string | null
+          body: string
+          company_id: string
+          created_at?: string
+          from_user?: string | null
+          id?: number
+          read_at?: string | null
+        }
+        Update: {
+          asset_id?: string | null
+          body?: string
+          company_id?: string
+          created_at?: string
+          from_user?: string | null
+          id?: number
+          read_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "message_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "message_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "message_from_user_fkey"
+            columns: ["from_user"]
+            isOneToOne: false
+            referencedRelation: "app_user"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      opportunity: {
+        Row: {
+          amount: number | null
+          asset_id: string | null
+          client_id: string | null
+          company_id: string
+          created_at: string
+          expected_close: string | null
+          id: string
+          notes: string | null
+          stage: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          asset_id?: string | null
+          client_id?: string | null
+          company_id: string
+          created_at?: string
+          expected_close?: string | null
+          id?: string
+          notes?: string | null
+          stage?: string
+          title: string
+        }
+        Update: {
+          amount?: number | null
+          asset_id?: string | null
+          client_id?: string | null
+          company_id?: string
+          created_at?: string
+          expected_close?: string | null
+          id?: string
+          notes?: string | null
+          stage?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "opportunity_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "opportunity_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "opportunity_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "opportunity_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      portfolio: {
+        Row: {
+          asset_id: string | null
+          company_id: string
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id?: string | null
+          company_id: string
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          asset_id?: string | null
+          company_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portfolio_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portfolio_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "portfolio_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       position: {
         Row: {
           altitude: number | null
           asset_id: string | null
-          attributes: Json
+          attributes: NonNullable<Json>
           company_id: string
           created_at: string
           device_id: string
@@ -680,10 +1004,11 @@ export type Database = {
           speed: number | null
           ts: string
         }
+        ComputedFields: never
         Insert: {
           altitude?: number | null
           asset_id?: string | null
-          attributes?: Json
+          attributes?: NonNullable<Json>
           company_id: string
           created_at?: string
           device_id: string
@@ -697,7 +1022,7 @@ export type Database = {
         Update: {
           altitude?: number | null
           asset_id?: string | null
-          attributes?: Json
+          attributes?: NonNullable<Json>
           company_id?: string
           created_at?: string
           device_id?: string
@@ -739,6 +1064,227 @@ export type Database = {
           },
         ]
       }
+      product: {
+        Row: {
+          active: boolean
+          company_id: string
+          created_at: string
+          id: string
+          name: string
+          price: number
+          sku: string | null
+          stock: number
+          unit: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          company_id: string
+          created_at?: string
+          id?: string
+          name: string
+          price?: number
+          sku?: string | null
+          stock?: number
+          unit?: string
+        }
+        Update: {
+          active?: boolean
+          company_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          price?: number
+          sku?: string | null
+          stock?: number
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_order: {
+        Row: {
+          asset_id: string | null
+          client_id: string | null
+          company_id: string
+          created_at: string
+          id: string
+          notes: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id?: string | null
+          client_id?: string | null
+          company_id: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          status?: string
+        }
+        Update: {
+          asset_id?: string | null
+          client_id?: string | null
+          company_id?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_order_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_order_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "sales_order_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_order_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_order_item: {
+        Row: {
+          company_id: string
+          id: string
+          order_id: string
+          price: number
+          product_id: string | null
+          qty: number
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          id?: string
+          order_id: string
+          price: number
+          product_id?: string | null
+          qty: number
+        }
+        Update: {
+          company_id?: string
+          id?: string
+          order_id?: string
+          price?: number
+          product_id?: string | null
+          qty?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_order_item_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_order_item_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "sales_order"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_order_item_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "product"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      schedule_exception: {
+        Row: {
+          asset_id: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          id: string
+          kind: string
+          note: string | null
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          ends_at: string
+          id?: string
+          kind: string
+          note?: string | null
+          starts_at: string
+        }
+        Update: {
+          asset_id?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "schedule_exception_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_exception_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "schedule_exception_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_exception_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "app_user"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       spatial_ref_sys: {
         Row: {
           auth_name: string | null
@@ -747,6 +1293,7 @@ export type Database = {
           srid: number
           srtext: string | null
         }
+        ComputedFields: never
         Insert: {
           auth_name?: string | null
           auth_srid?: number | null
@@ -770,33 +1317,34 @@ export type Database = {
           control_point_id: string | null
           created_at: string
           description: string | null
-          geofence: Json
+          finished_at: string | null
+          form_template_id: string | null
+          geofence: NonNullable<Json>
           id: string
+          notes: string | null
           scheduled_at: string | null
+          started_at: string | null
           status: Database["public"]["Enums"]["task_status"]
           title: string | null
           type: string | null
-          form_template_id: string | null
-          started_at: string | null
-          finished_at: string | null
-          notes: string | null
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
           company_id: string
           control_point_id?: string | null
           created_at?: string
           description?: string | null
-          geofence?: Json
+          finished_at?: string | null
+          form_template_id?: string | null
+          geofence?: NonNullable<Json>
           id?: string
+          notes?: string | null
           scheduled_at?: string | null
+          started_at?: string | null
           status?: Database["public"]["Enums"]["task_status"]
           title?: string | null
           type?: string | null
-          form_template_id?: string | null
-          started_at?: string | null
-          finished_at?: string | null
-          notes?: string | null
         }
         Update: {
           asset_id?: string | null
@@ -804,16 +1352,16 @@ export type Database = {
           control_point_id?: string | null
           created_at?: string
           description?: string | null
-          geofence?: Json
+          finished_at?: string | null
+          form_template_id?: string | null
+          geofence?: NonNullable<Json>
           id?: string
+          notes?: string | null
           scheduled_at?: string | null
+          started_at?: string | null
           status?: Database["public"]["Enums"]["task_status"]
           title?: string | null
           type?: string | null
-          form_template_id?: string | null
-          started_at?: string | null
-          finished_at?: string | null
-          notes?: string | null
         }
         Relationships: [
           {
@@ -844,6 +1392,13 @@ export type Database = {
             referencedRelation: "control_point"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "task_form_template_id_fkey"
+            columns: ["form_template_id"]
+            isOneToOne: false
+            referencedRelation: "form_template"
+            referencedColumns: ["id"]
+          },
         ]
       }
       user_group: {
@@ -851,6 +1406,7 @@ export type Database = {
           group_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           group_id: string
           user_id: string
@@ -876,41 +1432,74 @@ export type Database = {
           },
         ]
       }
-      schedule_exception: {
+      visit: {
         Row: {
           asset_id: string | null
+          checkin_at: string | null
+          checkout_at: string | null
+          client_id: string | null
           company_id: string
           created_at: string
-          created_by: string | null
-          ends_at: string
           id: string
-          kind: string
-          note: string | null
-          starts_at: string
+          notes: string | null
+          scheduled_at: string
+          status: string
         }
+        ComputedFields: never
         Insert: {
           asset_id?: string | null
+          checkin_at?: string | null
+          checkout_at?: string | null
+          client_id?: string | null
           company_id: string
           created_at?: string
-          created_by?: string | null
-          ends_at: string
           id?: string
-          kind: string
-          note?: string | null
-          starts_at: string
+          notes?: string | null
+          scheduled_at: string
+          status?: string
         }
         Update: {
           asset_id?: string | null
+          checkin_at?: string | null
+          checkout_at?: string | null
+          client_id?: string | null
           company_id?: string
           created_at?: string
-          created_by?: string | null
-          ends_at?: string
           id?: string
-          kind?: string
-          note?: string | null
-          starts_at?: string
+          notes?: string | null
+          scheduled_at?: string
+          status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "visit_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visit_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "visit_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visit_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       work_schedule: {
         Row: {
@@ -919,15 +1508,16 @@ export type Database = {
           created_at: string
           id: string
           name: string
-          rules: Json
+          rules: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           auto_end?: boolean
           company_id: string
           created_at?: string
           id?: string
           name: string
-          rules?: Json
+          rules?: NonNullable<Json>
         }
         Update: {
           auto_end?: boolean
@@ -935,7 +1525,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
-          rules?: Json
+          rules?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -964,6 +1554,7 @@ export type Database = {
           speed: number | null
           ts: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "asset_company_id_fkey"
@@ -991,6 +1582,7 @@ export type Database = {
           srid: number | null
           type: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       geometry_columns: {
@@ -1003,6 +1595,7 @@ export type Database = {
           srid: number | null
           type: string | null
         }
+        ComputedFields: never
         Insert: {
           coord_dimension?: number | null
           f_geometry_column?: unknown
@@ -1025,12 +1618,6 @@ export type Database = {
       }
     }
     Functions: {
-      geozones_geojson: { Args: Record<PropertyKey, never>; Returns: Json }
-      control_points_geojson: { Args: Record<PropertyKey, never>; Returns: Json }
-      asset_track: {
-        Args: { p_asset: string; p_from: string; p_to: string }
-        Returns: { ts: string; lat: number; lon: number; speed: number | null }[]
-      }
       _postgis_deprecate: {
         Args: { newname: string; oldname: string; version: string }
         Returns: undefined
@@ -1039,8 +1626,14 @@ export type Database = {
         Args: { col: string; tbl: unknown }
         Returns: unknown
       }
-      _postgis_pgsql_version: { Args: never; Returns: string }
-      _postgis_scripts_pgsql_version: { Args: never; Returns: string }
+      _postgis_pgsql_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      _postgis_scripts_pgsql_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       _postgis_selectivity: {
         Args: { att_name: string; geom: unknown; mode?: string; tbl: unknown }
         Returns: number
@@ -1158,8 +1751,59 @@ export type Database = {
             }
             Returns: string
           }
-      current_company_id: { Args: never; Returns: string }
-      disablelongtransactions: { Args: never; Returns: string }
+      app_forms: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_messages: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_my_schedule: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_my_tasks: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_my_visits: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_send_message: { Args: { p_body: string }; Returns: Json }
+      app_submit_form: {
+        Args: {
+          p_client_id: string
+          p_data: Json
+          p_lat?: number
+          p_lon?: number
+          p_task?: string
+          p_template: string
+          p_ts: string
+        }
+        Returns: Json
+      }
+      app_task_set_status: {
+        Args: {
+          p_notes?: string
+          p_status: string
+          p_task: string
+          p_ts?: string
+        }
+        Returns: Json
+      }
+      app_visit_set_status: {
+        Args: { p_notes?: string; p_status: string; p_visit: string }
+        Returns: Json
+      }
+      asset_track: {
+        Args: { p_asset: string; p_from: string; p_to: string }
+        Returns: {
+          lat: number
+          lon: number
+          speed: number
+          ts: string
+        }[]
+      }
+      control_points_geojson: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      current_company_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_user_role: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Enums"]["user_role"]
+      }
+      disablelongtransactions: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       dropgeometrycolumn:
         | {
             Args: {
@@ -1190,7 +1834,10 @@ export type Database = {
           }
         | { Args: { schema_name: string; table_name: string }; Returns: string }
         | { Args: { table_name: string }; Returns: string }
-      enablelongtransactions: { Args: never; Returns: string }
+      enablelongtransactions: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
       geometry: { Args: { "": string }; Returns: unknown }
       geometry_above: {
@@ -1290,9 +1937,14 @@ export type Database = {
         Returns: boolean
       }
       geomfromewkt: { Args: { "": string }; Returns: unknown }
-      gettransactionid: { Args: never; Returns: unknown }
-      is_super_admin: { Args: never; Returns: boolean }
-      longtransactionsenabled: { Args: never; Returns: boolean }
+      geozones_geojson: { Args: Record<PropertyKey, never>; Returns: Json }
+      gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown }
+      ingest_app: { Args: { p_install: string; p_msgs: Json }; Returns: Json }
+      is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      longtransactionsenabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
         | { Args: { use_typmod?: boolean }; Returns: string }
@@ -1308,21 +1960,60 @@ export type Database = {
         Args: { geomcolumn: string; geomschema: string; geomtable: string }
         Returns: string
       }
-      postgis_extensions_upgrade: { Args: never; Returns: string }
-      postgis_full_version: { Args: never; Returns: string }
-      postgis_geos_version: { Args: never; Returns: string }
-      postgis_lib_build_date: { Args: never; Returns: string }
-      postgis_lib_revision: { Args: never; Returns: string }
-      postgis_lib_version: { Args: never; Returns: string }
-      postgis_libjson_version: { Args: never; Returns: string }
-      postgis_liblwgeom_version: { Args: never; Returns: string }
-      postgis_libprotobuf_version: { Args: never; Returns: string }
-      postgis_libxml_version: { Args: never; Returns: string }
-      postgis_proj_version: { Args: never; Returns: string }
-      postgis_scripts_build_date: { Args: never; Returns: string }
-      postgis_scripts_installed: { Args: never; Returns: string }
-      postgis_scripts_released: { Args: never; Returns: string }
-      postgis_svn_version: { Args: never; Returns: string }
+      postgis_extensions_upgrade: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_full_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_geos_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_build_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_revision: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_lib_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_libjson_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_liblwgeom_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_libprotobuf_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_libxml_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_proj_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_build_date: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_installed: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_scripts_released: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      postgis_svn_version: { Args: Record<PropertyKey, never>; Returns: string }
       postgis_type_name: {
         Args: {
           coord_dimension: number
@@ -1331,8 +2022,12 @@ export type Database = {
         }
         Returns: string
       }
-      postgis_version: { Args: never; Returns: string }
-      postgis_wagyu_version: { Args: never; Returns: string }
+      postgis_version: { Args: Record<PropertyKey, never>; Returns: string }
+      postgis_wagyu_version: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      register_app_device: { Args: { p_install: string }; Returns: string }
       st_3dclosestpoint: {
         Args: { geom1: unknown; geom2: unknown }
         Returns: unknown
