@@ -1,0 +1,122 @@
+[
+ {
+  "def": "h02",
+  "transport": "tcp",
+  "name": "V1 posición",
+  "input": {
+   "ascii": "*HQ,865205030000001,V1,123519,A,3436.0000,S,05822.8000,W,010.00,090,051226,FFFFFBFF,722,07,0,0,6#"
+  },
+  "session": {},
+  "expect": {
+   "messages": [
+    {
+     "kind": "position",
+     "ts": "2026-12-05T12:35:19.000Z",
+     "lat": -34.6,
+     "lon": -58.38,
+     "speed": 18.52,
+     "heading": 90,
+     "attributes": {
+      "valid": true,
+      "sos": false
+     }
+    }
+   ],
+   "ack": null,
+   "identifier": "865205030000001"
+  }
+ },
+ {
+  "def": "h02",
+  "transport": "tcp",
+  "name": "V1 con SOS",
+  "input": {
+   "ascii": "*HQ,865205030000001,V1,123519,A,3436.0000,S,05822.8000,W,010.00,090,051226,FFFFFBFD,722,07,0,0,6#"
+  },
+  "session": {},
+  "expect": {
+   "messages": [
+    {
+     "kind": "position",
+     "ts": "2026-12-05T12:35:19.000Z",
+     "lat": -34.6,
+     "lon": -58.38,
+     "speed": 18.52,
+     "heading": 90,
+     "attributes": {
+      "valid": true,
+      "sos": true
+     }
+    }
+   ],
+   "ack": null,
+   "identifier": "865205030000001"
+  }
+ },
+ {
+  "def": "h02",
+  "transport": "tcp",
+  "name": "XT heartbeat con ACK",
+  "input": {
+   "ascii": "*HQ,865205030000001,XT,V,0,0#"
+  },
+  "session": {},
+  "expect": {
+   "messages": [],
+   "ack": "2a48512c3836353230353033303030303030312c56342c585423",
+   "identifier": "865205030000001"
+  }
+ },
+ {
+  "def": "h02",
+  "transport": "tcp",
+  "name": "comando desconocido: sin mensajes, conserva sesión",
+  "input": {
+   "ascii": "*HQ,865205030000001,ZZ,1#"
+  },
+  "session": {
+   "identifier": "865205030000001"
+  },
+  "expect": {
+   "messages": [],
+   "ack": null,
+   "identifier": "865205030000001"
+  }
+ },
+ {
+  "def": "h02",
+  "transport": "tcp",
+  "name": "latitud no numérica",
+  "input": {
+   "ascii": "*HQ,865205030000001,V1,123519,A,34x6.0000,S,05822.8000,W,010.00,090,051226,FFFFFBFF,722,07,0,0,6#"
+  },
+  "session": {},
+  "expect": {
+   "error": "not_a_number"
+  }
+ },
+ {
+  "def": "h02",
+  "transport": "tcp",
+  "name": "fecha inválida",
+  "input": {
+   "ascii": "*HQ,865205030000001,V1,123519,A,3436.0000,S,05822.8000,W,010.00,090,321326,FFFFFBFF,722,07,0,0,6#"
+  },
+  "session": {},
+  "expect": {
+   "error": "bad_datetime"
+  }
+ },
+ {
+  "def": "h02",
+  "transport": "tcp",
+  "name": "trama truncada",
+  "input": {
+   "ascii": "*HQ,865205030000001,V1,123519#"
+  },
+  "session": {},
+  "expect": {
+   "error": "missing_field"
+  }
+ }
+]

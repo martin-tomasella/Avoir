@@ -1,0 +1,27 @@
+{
+  "encoding": "ascii",
+  "framing": { "type": "delimiter", "start": "2a", "end": "23" },
+  "split": ",",
+  "match": { "idx": 2 },
+  "messages": [
+    { "when": "V1",
+      "fields": [
+        { "name": "_imei", "idx": 1 },
+        { "name": "ts", "idx": [11, 3], "ops": [{ "datetime": "DDMMYYhhmmss" }] },
+        { "name": "_ns", "idx": 6 },
+        { "name": "_ew", "idx": 8 },
+        { "name": "lat", "idx": 5, "ops": [{ "nmea": true }, { "neg_if": { "field": "_ns", "eq": "S" } }] },
+        { "name": "lon", "idx": 7, "ops": [{ "nmea": true }, { "neg_if": { "field": "_ew", "eq": "W" } }] },
+        { "name": "speed", "idx": 9, "ops": [{ "mul": 1.852 }] },
+        { "name": "heading", "idx": 10 },
+        { "name": "valid", "idx": 4, "ops": [{ "enum": { "A": true, "V": false } }] },
+        { "name": "sos", "idx": 12, "type": "hex", "ops": [{ "bit": 1 }, { "enum": { "0": true, "1": false } }] }
+      ],
+      "session": { "set_identifier": "_imei" },
+      "emit": { "kind": "position" } },
+    { "when": "XT",
+      "fields": [{ "name": "_imei", "idx": 1 }],
+      "session": { "set_identifier": "_imei" },
+      "ack": { "ascii": ["*HQ,", { "field": "_imei" }, ",V4,XT#"] } }
+  ]
+}
