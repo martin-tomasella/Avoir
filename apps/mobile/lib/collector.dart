@@ -98,11 +98,12 @@ class Outbox {
 
   Future<void> init() async => pending.value = await store.count();
 
-  Future<void> add(Msg msg, {bool front = false}) async {
+  /// [flushNow]=false: queda para el próximo flush periódico (posiciones en lote).
+  Future<void> add(Msg msg, {bool front = false, bool flushNow = true}) async {
     await store.add(msg, front: front);
     pending.value = await store.count();
     if (front) _retry?.cancel(); // lo urgente no espera el backoff
-    unawaited(flush());
+    if (flushNow) unawaited(flush());
   }
 
   Future<void> flush() async {

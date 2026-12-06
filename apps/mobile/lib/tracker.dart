@@ -1,87 +1,104 @@
-// Jornada: eventos de inicio/fin, posiciones y estado periódico.
+// Seguimiento (corre dentro del servicio en primer plano). El horario decide si
+// se sigue; el muestreo lo decide el Sampler. El fichaje es solo asistencia.
 import 'dart:async';
 
 import 'package:battery_plus/battery_plus.dart';
-import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'collector.dart';
+import 'sampler.dart';
 
 class Tracker {
-  Tracker(this.outbox, this.prefs);
+  Tracker(this.outbox);
 
   final Outbox outbox;
-  final SharedPreferences prefs;
-  final shiftOpen = ValueNotifier<bool>(false);
+  final sampler = Sampler();
+  bool tracking = false;
   Position? lastPos;
 
   StreamSubscription<Position>? _sub;
-  Timer? _statusTimer;
+  Duration? _streamInterval;
+  bool _gpsError = false;
 
-  /// Si el proceso murió con la jornada abierta, retoma el tracking (sin nuevo shift_start).
-  Future<void> resume() async {
-    if (prefs.getBool('shift_open') ?? false) await _startTracking();
+  Duration? get interval => tracking ? _streamInterval : null;
+
+  /// Enciende/apaga el GPS. Idempotente; deja constancia del motivo.
+  Future<void> setActive(bool on, String reason) async {
+    if (on == tracking) {
+      if (on && (_sub == null || _gpsError)) await _listen(sampler.interval); // reintento tras error
+      return;
+    }
+    tracking = on;
+    await outbox.add(_event(on ? 'tracking_on' : 'tracking_off', {'reason': reason}));
+    if (on) {
+      await _listen(sampler.interval);
+    } else {
+      await _sub?.cancel();
+      _sub = null;
+    }
   }
 
-  Future<void> startShift() async {
-    lastPos ??= await _lastKnown();
-    await outbox.add(_event('shift_start'));
-    await prefs.setBool('shift_open', true);
-    await _startTracking();
+  Future<void> shift(bool start) => outbox.add(_event(start ? 'shift_start' : 'shift_end'));
+
+  Future<Position?> bestPosition() async {
+    if (lastPos != null) return lastPos;
+    try {
+      return await Geolocator.getLastKnownPosition();
+    } on Exception {
+      return null;
+    }
   }
 
-  Future<void> endShift() async {
+  Future<void> _listen(Duration interval) async {
     await _sub?.cancel();
-    _sub = null;
-    _statusTimer?.cancel();
-    await outbox.add(_event('shift_end'));
-    await prefs.setBool('shift_open', false);
-    shiftOpen.value = false;
-  }
-
-  /// Última posición conocida, para el pánico.
-  Future<Position?> bestPosition() async => lastPos ?? await _lastKnown();
-
-  Future<void> _startTracking() async {
-    shiftOpen.value = true;
-    await _sub?.cancel();
-    // ponytail: el servicio en primer plano de geolocator vive mientras viva el
-    // engine de la Activity; si el usuario cierra la app desde recientes, el
-    // tracking se corta hasta reabrirla (resume()). Pasar a flutter_foreground_task
-    // (isolate propio) si el piloto muestra cortes.
+    _streamInterval = interval;
+    _gpsError = false;
     _sub = Geolocator.getPositionStream(
       locationSettings: AndroidSettings(
-        accuracy: LocationAccuracy.high,
-        intervalDuration: const Duration(seconds: 30),
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'Avoir Campo',
-          notificationText: 'Jornada abierta: enviando ubicación',
-          notificationChannelName: 'Jornada',
-          enableWakeLock: true,
-          setOngoing: true,
-        ),
+        accuracy: LocationAccuracy.best,
+        distanceFilter: 0, // el filtro de 6 m / 3 m lo aplica el Sampler
+        intervalDuration: interval,
       ),
-    ).listen(_onPosition, onError: (Object _) {}); // GPS apagado: lo refleja el status
-    _statusTimer?.cancel();
-    _statusTimer = Timer.periodic(const Duration(minutes: 5), (_) => _status());
-    unawaited(_status());
+    ).listen(_onPosition, onError: (Object e) async {
+      if (_gpsError) return;
+      _gpsError = true;
+      await outbox.add(_event('tracking_off', {'reason': 'gps_error', 'detail': '$e'}));
+    });
   }
 
   void _onPosition(Position p) {
     lastPos = p;
-    unawaited(outbox.add({
-      'kind': 'position',
-      'ts': p.timestamp.toUtc().toIso8601String(),
-      'lat': p.latitude,
-      'lon': p.longitude,
-      'speed': p.speed < 0 ? null : p.speed * 3.6, // m/s → km/h (unidad de la DB)
-      'heading': p.heading < 0 ? null : p.heading,
-      'altitude': p.altitude,
-    }));
+    _gpsError = false;
+    final f = Fix(
+      ts: p.timestamp.toUtc(),
+      lat: p.latitude,
+      lon: p.longitude,
+      alt: p.altitude,
+      acc: p.accuracy,
+      altAcc: p.altitudeAccuracy,
+      speed: p.speed,
+      heading: p.heading,
+      mock: p.isMocked,
+    );
+    final speed = sampler.speedOf(f);
+    final next = sampler.updateSpeed(speed);
+    if (sampler.offer(f)) {
+      unawaited(outbox.add({
+        'kind': 'position',
+        'ts': f.ts.toIso8601String(),
+        'lat': f.lat,
+        'lon': f.lon,
+        'speed': speed * 3.6, // m/s → km/h (unidad de la DB)
+        'heading': f.heading < 0 ? null : f.heading,
+        'altitude': f.alt,
+        'attributes': {'acc': f.acc.round(), if (f.mock) 'mock': true},
+      }, flushNow: false));
+    }
+    if (next != null && next != _streamInterval) unawaited(_listen(next));
   }
 
-  Future<void> _status() async {
+  /// Estado del equipo (cada 5 min): lo que el supervisor necesita para saber si el seguimiento es confiable.
+  Future<void> status({required bool scheduleAssigned}) async {
     int? battery;
     try {
       battery = await Battery().batteryLevel;
@@ -94,22 +111,19 @@ class Tracker {
       'battery': ?battery,
       'gps': await Geolocator.isLocationServiceEnabled(),
       'permissions': (await Geolocator.checkPermission()).name,
+      'tracking': tracking,
+      'schedule': scheduleAssigned,
+      'interval_s': interval?.inSeconds,
+      'app': 'v2',
     });
   }
 
-  Msg _event(String type) => {
+  Msg _event(String type, [Map<String, Object?>? payload]) => {
         'kind': 'event',
         'type': type,
         'ts': nowTs(),
         'lat': ?lastPos?.latitude,
         'lon': ?lastPos?.longitude,
+        'payload': ?payload,
       };
-
-  Future<Position?> _lastKnown() async {
-    try {
-      return await Geolocator.getLastKnownPosition();
-    } on Exception {
-      return null;
-    }
-  }
 }
