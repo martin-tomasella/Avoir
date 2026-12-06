@@ -9,6 +9,9 @@ if (!url || !key) {
   console.error("Faltan VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (ver .env.example)");
 }
 
+/** Se lee antes de crear el cliente, que consume el hash del link: invitación o recuperación → definir contraseña. */
+export const AUTH_LINK = /[#&]type=(invite|recovery)\b/.test(location.hash);
+
 export const supabase = createClient<Database>(url, key, {
   auth: { persistSession: true, autoRefreshToken: true },
 });

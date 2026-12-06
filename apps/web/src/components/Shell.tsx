@@ -9,15 +9,21 @@ import { FleetProvider, useFleet } from "../lib/fleet";
 import { useRoute, href } from "../lib/route";
 import { setTheme, useTheme } from "../lib/theme";
 import { Signal } from "./ui";
-import { Placeholder } from "../screens/Placeholder";
+import { MeProvider } from "../lib/me";
 
 const MapScreen = lazy(() => import("../screens/MapScreen"));
 const AlarmsScreen = lazy(() => import("../screens/AlarmsScreen"));
 const TracksScreen = lazy(() => import("../screens/TracksScreen"));
 const DiagnosticsScreen = lazy(() => import("../screens/DiagnosticsScreen"));
 const AssetsScreen = lazy(() => import("../screens/AssetsScreen"));
+const TasksScreen = lazy(() => import("../screens/TasksScreen"));
+const FormsScreen = lazy(() => import("../screens/FormsScreen"));
+const GeozonesScreen = lazy(() => import("../screens/GeozonesScreen"));
+const PointsScreen = lazy(() => import("../screens/PointsScreen"));
+const SchedulesScreen = lazy(() => import("../screens/SchedulesScreen"));
+const UsersScreen = lazy(() => import("../screens/UsersScreen"));
 
-type Item = { k: string; label: string; icon: LucideIcon; soon?: string };
+type Item = { k: string; label: string; icon: LucideIcon };
 const NAV: { grp: string; items: Item[] }[] = [
   { grp: "Operación", items: [
     { k: "mapa", label: "Mapa en vivo", icon: MapIcon },
@@ -25,15 +31,15 @@ const NAV: { grp: string; items: Item[] }[] = [
     { k: "recorridos", label: "Recorridos", icon: RouteIcon },
   ]},
   { grp: "Campo", items: [
-    { k: "tareas", label: "Tareas", icon: ListChecks, soon: "Agenda de tareas por persona, asignación desde el mapa y seguimiento de estado." },
-    { k: "formularios", label: "Formularios", icon: ClipboardList, soon: "Constructor de formularios y consulta de envíos con foto y ubicación." },
+    { k: "tareas", label: "Tareas", icon: ListChecks },
+    { k: "formularios", label: "Formularios", icon: ClipboardList },
   ]},
   { grp: "Configuración", items: [
     { k: "activos", label: "Activos", icon: Truck },
-    { k: "geozonas", label: "Geozonas", icon: Hexagon, soon: "Dibujo de zonas sobre el mapa y alarmas de entrada o salida." },
-    { k: "puntos", label: "Puntos de control", icon: MapPin, soon: "Puntos con radio para rondas y registro de visitas." },
-    { k: "jornadas", label: "Jornadas", icon: CalendarClock, soon: "Horarios por día, asignación a personas y control de fichaje." },
-    { k: "usuarios", label: "Usuarios", icon: Users, soon: "Altas, roles (operador, admin) y vínculo con su dispositivo." },
+    { k: "geozonas", label: "Geozonas", icon: Hexagon },
+    { k: "puntos", label: "Puntos de control", icon: MapPin },
+    { k: "jornadas", label: "Jornadas", icon: CalendarClock },
+    { k: "usuarios", label: "Usuarios", icon: Users },
   ]},
   { grp: "Sistema", items: [
     { k: "diagnostico", label: "Diagnóstico", icon: Activity },
@@ -43,9 +49,11 @@ const ITEMS = NAV.flatMap((g) => g.items);
 
 export function Shell({ session }: { session: Session }) {
   return (
-    <FleetProvider>
-      <Frame session={session} />
-    </FleetProvider>
+    <MeProvider userId={session.user.id}>
+      <FleetProvider>
+        <Frame session={session} />
+      </FleetProvider>
+    </MeProvider>
   );
 }
 
@@ -89,7 +97,6 @@ function Frame({ session }: { session: Session }) {
                    aria-current={it.k === item.k ? "page" : undefined} title={collapsed ? it.label : undefined}>
                   <it.icon size={17} aria-hidden="true" />
                   <span>{it.label}</span>
-                  {it.soon && <small className="soon-dot" aria-label="Próximamente" />}
                 </a>
               ))}
             </div>
@@ -100,11 +107,16 @@ function Frame({ session }: { session: Session }) {
       <TopBar session={session} company={company} onMenu={() => setDrawer(true)} />
       <main id="main" className="main" tabIndex={-1}>
         <Suspense fallback={<div className="loading" role="status">Cargando…</div>}>
-          {item.soon ? <Placeholder title={item.label} icon={item.icon} note={item.soon} />
-            : item.k === "mapa" ? <MapScreen params={route.params} />
+          {item.k === "mapa" ? <MapScreen params={route.params} />
             : item.k === "alarmas" ? <AlarmsScreen />
             : item.k === "recorridos" ? <TracksScreen params={route.params} />
             : item.k === "diagnostico" ? <DiagnosticsScreen />
+            : item.k === "tareas" ? <TasksScreen />
+            : item.k === "formularios" ? <FormsScreen />
+            : item.k === "geozonas" ? <GeozonesScreen />
+            : item.k === "puntos" ? <PointsScreen />
+            : item.k === "jornadas" ? <SchedulesScreen />
+            : item.k === "usuarios" ? <UsersScreen />
             : <AssetsScreen />}
         </Suspense>
       </main>
