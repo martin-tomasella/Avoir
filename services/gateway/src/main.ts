@@ -1,7 +1,9 @@
 // Colector Avoir. Hoy: entrada HTTP de la app móvil → RPCs de Supabase.
-// Los listeners TCP de trackers se agregan como otro server al lado de este, en main().
+// Listeners TCP/UDP de trackers: src/tcp.ts (se activan con COLLECTOR_DB_URL).
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
+import { createCollector, mask } from './tcp.ts';
+import { pgDb } from './db.ts';
 
 type Config = {
   supabaseUrl: string; anonKey: string; trustProxy?: boolean;
@@ -27,8 +29,6 @@ function limited(key: string, max: number): boolean {
   return n > max;
 }
 
-export const mask = (s: unknown) =>
-  typeof s !== 'string' ? '-' : s.length <= 8 ? '****' : `${s.slice(0, 4)}…${s.slice(-4)}`;
 
 class HttpError extends Error {
   status: number;
@@ -129,7 +129,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     console.error('Faltan SUPABASE_URL / SUPABASE_ANON_KEY');
     process.exit(1);
   }
-  const server = createServer({ supabaseUrl: SUPABASE_URL.replace(/\/$/, ''), anonKey: SUPABASE_ANON_KEY, trustProxy: TRUST_PROXY === '1' });
+  // Listeners TCP/UDP de trackers: solo con COLLECTOR_DB_URL (rol collector); sin ella sigue la entrada HTTP.
+  let tcp: ReturnType<typeof createCollector> | null = null;
+  if (process.env.COLLECTOR_DB_URL) {
+    tcp = createCollector(pgDb(process.env.COLLECTOR_DB_URL));
+    await tcp.refresh();
+    setInterval(tcp.refresh, 30_000).unref();
+  } else console.log('COLLECTOR_DB_URL no definida: listeners TCP/UDP apagados');
+  const server = createServer({ supabaseUrl: SUPABASE_URL.replace(/\/$/, ''), anonKey: SUPABASE_ANON_KEY, trustProxy: TRUST_PROXY === '1', tcpStats: tcp?.stats });
   server.listen(Number(PORT), () => console.log(`gateway escuchando en :${PORT}`));
-  process.on('SIGTERM', () => server.close(() => process.exit(0)));
+  process.on('SIGTERM', () => server.close(async () => { await tcp?.close(); process.exit(0); }));
 }
