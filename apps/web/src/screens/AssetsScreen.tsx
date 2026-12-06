@@ -1,82 +1,36 @@
-import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
-import {
-  fetchLiveAssets, fetchOpenAlarmAssetIds, statusOf, statusLabel,
-  type LiveAsset,
-} from "../lib/data";
+import { Smartphone, Cpu, Truck } from "lucide-react";
+import { useFleet } from "../lib/fleet";
+import { ago, maskId } from "../lib/telemetry";
+import { href } from "../lib/route";
+import { Empty, PageHead, StateTag } from "../components/ui";
 
-type Dev = { asset_id: string | null; kind: string; identifier: string; model: string | null; os: string | null };
-
-const AVA = ["#4c7dff", "#23c6b3", "#9a86f5", "#f6b545"];
-
-function ago(ts: string | null): string {
-  if (!ts) return "—";
-  const min = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
-  if (min < 1) return "ahora";
-  if (min < 60) return `hace ${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `hace ${h} h`;
-  return new Date(ts).toLocaleDateString("es-AR");
-}
-
-export function AssetsScreen() {
-  const [rows, setRows] = useState<LiveAsset[]>([]);
-  const [devs, setDevs] = useState<Record<string, Dev>>({});
-  const [alarms, setAlarms] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    (async () => {
-      const [a, al] = await Promise.all([fetchLiveAssets(), fetchOpenAlarmAssetIds()]);
-      setRows(a);
-      setAlarms(al);
-      const { data } = await supabase.from("device").select("asset_id,kind,identifier,model,os");
-      const map: Record<string, Dev> = {};
-      (data ?? []).forEach((d) => { if (d.asset_id) map[d.asset_id] = d as Dev; });
-      setDevs(map);
-    })();
-  }, []);
-
+// Listado de solo lectura; el alta/edición de activos queda para la fase B.
+export default function AssetsScreen() {
+  const { assets, loaded } = useFleet();
   return (
-    <>
-      <div className="ph">
-        <div>
-          <h1>Activos</h1>
-          <div className="sub">{rows.length} dispositivos · personas, vehículos y trackers</div>
-        </div>
-      </div>
-      <div className="wrap">
-        <table className="tbl">
-          <thead>
-            <tr><th>Activo</th><th>Dispositivo</th><th>IMEI / ID</th><th>Grupo</th><th>Estado</th><th>Último reporte</th></tr>
-          </thead>
-          <tbody>
-            {rows.map((a, i) => {
-              const d = devs[a.asset_id];
-              const st = statusOf(a, alarms.has(a.asset_id));
-              const nm = a.person_name ?? a.alias ?? "Activo";
-              return (
-                <tr key={a.asset_id}>
-                  <td>
-                    <div className="who">
-                      <span className="ava" style={{ background: AVA[i % AVA.length] }}>
-                        {nm.slice(0, 2).toUpperCase()}
-                      </span>
-                      <div><b>{nm}</b><br /><small style={{ color: "var(--faint)" }}>{a.cargo ?? "—"}</small></div>
-                    </div>
-                  </td>
-                  <td className="os">
-                    {d ? <><span className="b">{d.kind === "hardware" ? "GPS" : d.os?.split(" ")[0] ?? "App"}</span>{d.model ?? "—"}</> : "—"}
-                  </td>
-                  <td className="mono">{d?.identifier ?? "—"}</td>
-                  <td>{a.group_name ?? "—"}</td>
-                  <td><span className={"chip " + st}><span className="d" />{statusLabel[st]}</span></td>
-                  <td className="mono" style={{ color: "var(--muted)" }}>{ago(a.ts)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </>
+    <div className="page">
+      <PageHead title="Activos" sub={`${assets.length} activos · personas, vehículos y trackers`} />
+      {loaded && !assets.length ? <Empty icon={Truck} title="Todavía no hay activos" /> : (
+        <section className="card">
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>Activo</th><th>Grupo</th><th>Dispositivo</th><th>Identificador</th><th>Estado</th><th>Último reporte</th></tr></thead>
+              <tbody>
+                {[...assets].sort((a, b) => a.name.localeCompare(b.name)).map((a) => (
+                  <tr key={a.asset_id}>
+                    <td><a href={href("mapa", { asset: a.asset_id })}><b>{a.name}</b></a><br /><small className="muted">{a.cargo ?? "—"}</small></td>
+                    <td>{a.group_name ?? "—"}</td>
+                    <td>{a.device ? <span className="dev">{a.device.kind === "app" ? <Smartphone size={13} aria-hidden="true" /> : <Cpu size={13} aria-hidden="true" />}{a.device.kind === "app" ? "App" : "Tracker"}{a.device.model ? ` · ${a.device.model}` : ""}</span> : <span className="muted">Sin dispositivo</span>}</td>
+                    <td className="num">{a.device ? maskId(a.device.identifier) : "—"}</td>
+                    <td><StateTag state={a.state} /></td>
+                    <td className="num">{ago(a.lastSeen)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
   );
 }

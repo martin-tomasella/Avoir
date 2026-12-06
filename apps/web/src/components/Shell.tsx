@@ -1,88 +1,168 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import {
+  Map as MapIcon, Siren, Route as RouteIcon, ListChecks, ClipboardList, Truck, Hexagon, MapPin,
+  CalendarClock, Users, Activity, LogOut, Sun, Moon, PanelLeftClose, PanelLeftOpen, Menu, type LucideIcon,
+} from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { MapScreen } from "../screens/MapScreen";
-import { AssetsScreen } from "../screens/AssetsScreen";
-import { AlarmsScreen } from "../screens/AlarmsScreen";
+import { FleetProvider, useFleet } from "../lib/fleet";
+import { useRoute, href } from "../lib/route";
+import { setTheme, useTheme } from "../lib/theme";
+import { Signal } from "./ui";
 import { Placeholder } from "../screens/Placeholder";
 
-type ScreenKey =
-  | "mapa" | "activos" | "geozonas" | "jornadas"
-  | "alarmas" | "formularios" | "tareas" | "usuarios";
+const MapScreen = lazy(() => import("../screens/MapScreen"));
+const AlarmsScreen = lazy(() => import("../screens/AlarmsScreen"));
+const TracksScreen = lazy(() => import("../screens/TracksScreen"));
+const DiagnosticsScreen = lazy(() => import("../screens/DiagnosticsScreen"));
+const AssetsScreen = lazy(() => import("../screens/AssetsScreen"));
 
-const NAV: { grp: string; items: { k: ScreenKey; label: string }[] }[] = [
+type Item = { k: string; label: string; icon: LucideIcon; soon?: string };
+const NAV: { grp: string; items: Item[] }[] = [
   { grp: "Operación", items: [
-    { k: "mapa", label: "Mapa en vivo" },
-    { k: "activos", label: "Activos" },
-    { k: "geozonas", label: "Geozonas" },
-    { k: "jornadas", label: "Jornadas" },
+    { k: "mapa", label: "Mapa en vivo", icon: MapIcon },
+    { k: "alarmas", label: "Alarmas", icon: Siren },
+    { k: "recorridos", label: "Recorridos", icon: RouteIcon },
   ]},
-  { grp: "Trabajo en campo", items: [
-    { k: "formularios", label: "Formularios" },
-    { k: "tareas", label: "Tareas" },
+  { grp: "Campo", items: [
+    { k: "tareas", label: "Tareas", icon: ListChecks, soon: "Agenda de tareas por persona, asignación desde el mapa y seguimiento de estado." },
+    { k: "formularios", label: "Formularios", icon: ClipboardList, soon: "Constructor de formularios y consulta de envíos con foto y ubicación." },
   ]},
-  { grp: "Monitoreo", items: [
-    { k: "alarmas", label: "Alarmero" },
+  { grp: "Configuración", items: [
+    { k: "activos", label: "Activos", icon: Truck },
+    { k: "geozonas", label: "Geozonas", icon: Hexagon, soon: "Dibujo de zonas sobre el mapa y alarmas de entrada o salida." },
+    { k: "puntos", label: "Puntos de control", icon: MapPin, soon: "Puntos con radio para rondas y registro de visitas." },
+    { k: "jornadas", label: "Jornadas", icon: CalendarClock, soon: "Horarios por día, asignación a personas y control de fichaje." },
+    { k: "usuarios", label: "Usuarios", icon: Users, soon: "Altas, roles (operador, admin) y vínculo con su dispositivo." },
   ]},
-  { grp: "Administración", items: [
-    { k: "usuarios", label: "Usuarios" },
+  { grp: "Sistema", items: [
+    { k: "diagnostico", label: "Diagnóstico", icon: Activity },
   ]},
 ];
+const ITEMS = NAV.flatMap((g) => g.items);
 
 export function Shell({ session }: { session: Session }) {
-  const [screen, setScreen] = useState<ScreenKey>("mapa");
-  const [company, setCompany] = useState<string>("");
-  const name = (session.user.user_metadata?.full_name as string) || session.user.email || "Usuario";
+  return (
+    <FleetProvider>
+      <Frame session={session} />
+    </FleetProvider>
+  );
+}
+
+function Frame({ session }: { session: Session }) {
+  const route = useRoute();
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("avoir.nav") === "min");
+  const [drawer, setDrawer] = useState(false);
+  const [company, setCompany] = useState("");
+  const item = ITEMS.find((i) => i.k === route.screen) ?? ITEMS[0];
 
   useEffect(() => {
     supabase.from("company").select("name").limit(1).maybeSingle().then(({ data }) => {
       if (data?.name) setCompany(data.name);
     });
   }, []);
+  useEffect(() => setDrawer(false), [route.screen]);
+  useEffect(() => { document.title = `${item.label} · Avoir`; }, [item]);
 
-  const initials = name.split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
+  function toggle() {
+    localStorage.setItem("avoir.nav", collapsed ? "full" : "min");
+    setCollapsed(!collapsed);
+  }
 
   return (
-    <div className="app">
-      <div className="sbrand">
-        <div className="logo" />
-        <b>Avoir</b>
-      </div>
-      <header className="top">
-        <div className="tenant"><span className="d" />{company || "—"}</div>
-        <div className="sp" />
-        <div className="me">
-          <span className="avatar">{initials}</span>
-          <span>{name}</span>
+    <div className={"app" + (collapsed ? " min" : "") + (drawer ? " drawer" : "")}>
+      <a className="skip" href="#main">Ir al contenido</a>
+      <aside className="side" aria-label="Navegación principal">
+        <div className="brand">
+          <Logo />
+          <b>Avoir</b>
+          <button className="icon-btn collapse" onClick={toggle} aria-label={collapsed ? "Expandir menú" : "Contraer menú"} title={collapsed ? "Expandir menú" : "Contraer menú"}>
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
         </div>
-        <button className="btn" onClick={() => supabase.auth.signOut()}>Salir</button>
-      </header>
-      <nav className="nav">
-        {NAV.map((g) => (
-          <div key={g.grp}>
-            <div className="grp">{g.grp}</div>
-            {g.items.map((it) => (
-              <button
-                key={it.k}
-                className={"item" + (screen === it.k ? " on" : "")}
-                onClick={() => setScreen(it.k)}
-              >
-                {it.label}
-              </button>
-            ))}
-          </div>
-        ))}
-      </nav>
-      <main className="main">
-        {screen === "mapa" && <MapScreen />}
-        {screen === "activos" && <AssetsScreen />}
-        {screen === "alarmas" && <AlarmsScreen />}
-        {screen === "geozonas" && <Placeholder title="Geozonas" note="Dibujo y reglas de geozonas — próxima iteración." />}
-        {screen === "jornadas" && <Placeholder title="Jornadas de trabajo" note="Horarios por día y fichaje — próxima iteración." />}
-        {screen === "formularios" && <Placeholder title="Formularios" note="Constructor y envíos — próxima iteración." />}
-        {screen === "tareas" && <Placeholder title="Tareas" note="Agenda y tareas de campo — próxima iteración." />}
-        {screen === "usuarios" && <Placeholder title="Usuarios" note="Gestión de usuarios y roles — próxima iteración." />}
+        <nav>
+          {NAV.map((g) => (
+            <div className="grp" key={g.grp}>
+              <div className="grp-t">{g.grp}</div>
+              {g.items.map((it) => (
+                <a key={it.k} href={href(it.k)} className={"nav-i" + (it.k === item.k ? " on" : "")}
+                   aria-current={it.k === item.k ? "page" : undefined} title={collapsed ? it.label : undefined}>
+                  <it.icon size={17} aria-hidden="true" />
+                  <span>{it.label}</span>
+                  {it.soon && <small className="soon-dot" aria-label="Próximamente" />}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+      </aside>
+      <div className="scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
+      <TopBar session={session} company={company} onMenu={() => setDrawer(true)} />
+      <main id="main" className="main" tabIndex={-1}>
+        <Suspense fallback={<div className="loading" role="status">Cargando…</div>}>
+          {item.soon ? <Placeholder title={item.label} icon={item.icon} note={item.soon} />
+            : item.k === "mapa" ? <MapScreen params={route.params} />
+            : item.k === "alarmas" ? <AlarmsScreen />
+            : item.k === "recorridos" ? <TracksScreen params={route.params} />
+            : item.k === "diagnostico" ? <DiagnosticsScreen />
+            : <AssetsScreen />}
+        </Suspense>
       </main>
     </div>
+  );
+}
+
+function TopBar({ session, company, onMenu }: { session: Session; company: string; onMenu: () => void }) {
+  const { assets, openAlarms, rt } = useFleet();
+  const theme = useTheme();
+  const online = assets.filter((a) => a.fresh === "online").length;
+  const name = (session.user.user_metadata?.full_name as string) || session.user.email || "Usuario";
+  const initials = name.split(/[\s@.]+/).map((s) => s[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
+  const rtLabel = rt === "live" ? "En vivo" : rt === "down" ? "Sin conexión en vivo" : "Conectando…";
+
+  return (
+    <header className="top">
+      <button className="icon-btn menu" onClick={onMenu} aria-label="Abrir menú"><Menu size={18} /></button>
+      <div className="tenant" title="Empresa">{company || "—"}</div>
+      <div className="kpis">
+        <a className="kpi" href={href("mapa")} title="Activos en línea (reportaron hace menos de 2 min) sobre el total">
+          <Signal state={online ? "online" : "offline"} />
+          <b className="num">{online}<span>/{assets.length}</span></b>
+          <span className="kpi-l">en línea</span>
+        </a>
+        <a className={"kpi" + (openAlarms ? " hot" : "")} href={href("alarmas")} title="Alarmas abiertas">
+          <Siren size={15} aria-hidden="true" />
+          <b className="num">{openAlarms}</b>
+          <span className="kpi-l">{openAlarms === 1 ? "alarma abierta" : "alarmas abiertas"}</span>
+        </a>
+      </div>
+      <div className="sp" />
+      <span className={"rt rt-" + rt} role="status" title="Actualización en tiempo real (Supabase Realtime)">
+        <span className="dot" aria-hidden="true" />
+        <span className="rt-l">{rtLabel}</span>
+      </span>
+      <button className="icon-btn" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              aria-label={theme === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}>
+        {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+      </button>
+      <div className="me" title={name}>
+        <span className="avatar" aria-hidden="true">{initials}</span>
+        <span className="me-n">{name}</span>
+      </div>
+      <button className="icon-btn" onClick={() => supabase.auth.signOut()} aria-label="Salir" title="Salir">
+        <LogOut size={16} />
+      </button>
+    </header>
+  );
+}
+
+export function Logo() {
+  // Marca: un punto de posición dentro de dos anillos de alcance.
+  return (
+    <svg className="logo" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+      <circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" strokeOpacity=".35" />
+      <circle cx="13" cy="13" r="7" fill="none" stroke="currentColor" strokeOpacity=".7" />
+      <circle cx="13" cy="13" r="3" fill="currentColor" />
+    </svg>
   );
 }

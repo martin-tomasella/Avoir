@@ -13,6 +13,9 @@ export const supabase = createClient<Database>(url, key, {
   auth: { persistSession: true, autoRefreshToken: true },
 });
 
-export const MAP_STYLE =
-  (import.meta.env.VITE_MAP_STYLE as string) ||
-  "https://demotiles.maplibre.org/style.json";
+/** Override del estilo de mapa; vacío = OpenFreeMap (ver lib/map.ts). */
+export const MAP_STYLE = (import.meta.env.VITE_MAP_STYLE as string) || "";
+
+export const COLLECTOR_URL =
+  (import.meta.env.VITE_COLLECTOR_URL as string) ||
+  "https://auxiliares007-avoir-colector.z8ixjp.easypanel.host";

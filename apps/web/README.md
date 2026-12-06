@@ -31,7 +31,8 @@ Build → Build args; contexto de build `apps/web`):
 |---|---|---|
 | `VITE_SUPABASE_URL` | sí | `https://<proyecto>.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | sí | `sb_publishable_...` (clave pública) |
-| `VITE_MAP_STYLE` | no | por defecto `https://demotiles.maplibre.org/style.json`; su origen se agrega a la CSP |
+| `VITE_MAP_STYLE` | no | por defecto OpenFreeMap `https://tiles.openfreemap.org/styles/liberty` (oscuro: positron recoloreado); otro origen se agrega a la CSP |
+| `VITE_COLLECTOR_URL` | no | por defecto el colector de EasyPanel; Diagnóstico consulta `/healthz` (necesita CORS) y su origen reemplaza al de la CSP |
 
 ```bash
 docker build -t avoir-web \
@@ -42,6 +43,5 @@ docker run -p 8080:80 avoir-web
 ```
 
 ## Estado
-- Implementado: Auth (login), Mapa en vivo (MapLibre + Realtime), Activos, Alarmero.
-- Placeholders: Geozonas, Jornadas, Formularios, Tareas, Usuarios (próximas iteraciones).
-- Mapa usa tiles demo de MapLibre; reemplazar por MapTiler/otro con `VITE_MAP_STYLE`.
+- Implementado: Auth (login), Mapa en vivo (OpenFreeMap + Realtime), Alarmas, Recorridos (calidad de datos, reproducción, CSV), Diagnóstico (colector, dispositivos, log de ingesta), Activos (listado). Sistema visual en `DESIGN.md`. Tests: `npm test`.
+- Próximamente (fase B): Tareas, Formularios, Geozonas, Puntos de control, Jornadas, Usuarios.

@@ -623,6 +623,42 @@ export type Database = {
           },
         ]
       }
+      ingest_log: {
+        Row: {
+          at: string
+          company_id: string
+          device_id: string
+          evt: number
+          id: number
+          pos: number
+          received: number
+          rejected: number
+          source: string
+        }
+        Insert: {
+          at?: string
+          company_id: string
+          device_id: string
+          evt?: number
+          id?: never
+          pos?: number
+          received?: number
+          rejected?: number
+          source: string
+        }
+        Update: {
+          at?: string
+          company_id?: string
+          device_id?: string
+          evt?: number
+          id?: never
+          pos?: number
+          received?: number
+          rejected?: number
+          source?: string
+        }
+        Relationships: []
+      }
       position: {
         Row: {
           altitude: number | null
@@ -935,6 +971,10 @@ export type Database = {
       }
     }
     Functions: {
+      asset_track: {
+        Args: { p_asset: string; p_from: string; p_to: string }
+        Returns: { ts: string; lat: number; lon: number; speed: number | null }[]
+      }
       _postgis_deprecate: {
         Args: { newname: string; oldname: string; version: string }
         Returns: undefined

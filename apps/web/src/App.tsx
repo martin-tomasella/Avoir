@@ -17,7 +17,7 @@ export function App() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  if (loading) return <div className="center">Cargando…</div>;
+  if (loading) return <div className="loading" role="status">Cargando…</div>;
   if (!session) return <Login />;
   return <Shell session={session} />;
 }

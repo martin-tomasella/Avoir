@@ -1,64 +1,37 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
-import { supabase, MAP_STYLE } from "../lib/supabase";
-import {
-  fetchLiveAssets, fetchOpenAlarmAssetIds, statusOf, statusLabel,
-  type LiveAsset, type AssetStatus,
-} from "../lib/data";
+import { Search, Battery, BatteryLow, Satellite, Smartphone, Cpu, X, Route as RouteIcon, ListFilter, RefreshCw, MapPinOff } from "lucide-react";
+import { useFleet } from "../lib/fleet";
+import { STATE_LABEL, ALARM_LABEL, type FleetAsset, type State } from "../lib/data";
+import { ago } from "../lib/telemetry";
+import { createMap, fitTo, setMapTheme } from "../lib/map";
+import { useTheme } from "../lib/theme";
+import { href } from "../lib/route";
+import { Empty, Signal, StateTag } from "../components/ui";
 
-const COLOR: Record<AssetStatus, string> = {
-  ok: "#38cf8a", warn: "#f6b545", crit: "#ff5f6e", neu: "#64738f",
-};
+const FILTERS: (State | "all")[] = ["all", "online", "recent", "offline", "alarm"];
 
-export function MapScreen() {
+export default function MapScreen({ params }: { params: URLSearchParams }) {
+  const { assets, loaded, error, reload, updatedAt } = useFleet();
+  const theme = useTheme();
   const mapEl = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markers = useRef<Record<string, maplibregl.Marker>>({});
-  const [assets, setAssets] = useState<LiveAsset[]>([]);
-  const [alarms, setAlarms] = useState<Set<string>>(new Set());
-  const [sel, setSel] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const markers = useRef(new Map<string, maplibregl.Marker>());
+  const fitted = useRef(false);
+  const [sel, setSel] = useState<string | null>(params.get("asset"));
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<State | "all">("all");
+  const [group, setGroup] = useState("");
+  const [panel, setPanel] = useState(true);
 
-  async function load() {
-    try {
-      const [a, al] = await Promise.all([fetchLiveAssets(), fetchOpenAlarmAssetIds()]);
-      setAssets(a);
-      setAlarms(al);
-    } catch (e: any) {
-      setErr(e?.message ?? "Error cargando datos");
-    }
-  }
-
-  // init map
   useEffect(() => {
-    if (!mapEl.current || mapRef.current) return;
-    const map = new maplibregl.Map({
-      container: mapEl.current,
-      style: MAP_STYLE,
-      center: [-58.43, -34.61],
-      zoom: 11,
-    });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    const map = createMap(mapEl.current!, theme);
     mapRef.current = map;
-    load();
-    // realtime: cada lote (UPDATE en device) o alarma nueva/actualizada refresca, con debounce de 1 s
-    let t: ReturnType<typeof setTimeout> | undefined;
-    const reload = () => { clearTimeout(t); t = setTimeout(load, 1000); };
-    const ch = supabase
-      .channel("map-live")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "device" }, reload)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "alarm" }, reload)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "alarm" }, reload)
-      .subscribe();
-    return () => {
-      clearTimeout(t);
-      supabase.removeChannel(ch);
-      map.remove();
-      mapRef.current = null;
-    };
+    return () => { map.remove(); mapRef.current = null; markers.current.clear(); };
   }, []);
+  useEffect(() => { if (mapRef.current) setMapTheme(mapRef.current, theme); }, [theme]);
 
-  // render markers when data changes
+  // Marcadores (DOM): color por estado, pulso si hay alarma abierta.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -66,78 +39,173 @@ export function MapScreen() {
     for (const a of assets) {
       if (a.lat == null || a.lon == null) continue;
       seen.add(a.asset_id);
-      const st = statusOf(a, alarms.has(a.asset_id));
-      const color = COLOR[st];
-      let m = markers.current[a.asset_id];
+      let m = markers.current.get(a.asset_id);
       if (!m) {
-        const el = document.createElement("div");
-        el.style.cssText = "width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(45deg);border:2px solid #fff;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,.5)";
-        el.addEventListener("click", () => setSel(a.asset_id));
-        m = new maplibregl.Marker({ element: el });
-        markers.current[a.asset_id] = m;
+        const el = document.createElement("button");
+        el.type = "button";
+        el.addEventListener("click", (e) => { e.stopPropagation(); setSel(a.asset_id); });
+        m = new maplibregl.Marker({ element: el }).setLngLat([a.lon, a.lat]).addTo(map);
+        markers.current.set(a.asset_id, m);
       }
-      (m.getElement() as HTMLElement).style.background = color;
+      const el = m.getElement();
+      el.className = `mk mk-${a.state}` + (sel === a.asset_id ? " sel" : "");
+      el.setAttribute("aria-label", `${a.name}: ${STATE_LABEL[a.state]}`);
+      el.textContent = initials(a.name);
       m.setLngLat([a.lon, a.lat]);
-      const attrs = a.attributes || {};
-      m.setPopup(
-        new maplibregl.Popup({ offset: 16, closeButton: false }).setHTML(
-          `<h4>${a.person_name ?? a.alias ?? "Activo"}</h4>
-           <div class="row"><span>Estado</span><b>${statusLabel[st]}</b></div>
-           <div class="row"><span>Velocidad</span><b>${a.speed ?? 0} km/h</b></div>
-           <div class="row"><span>Grupo</span><b>${a.group_name ?? "—"}</b></div>
-           ${"temp_c" in attrs ? `<div class="row"><span>Temp.</span><b>${(attrs as any).temp_c} °C</b></div>` : ""}
-           ${"battery" in attrs ? `<div class="row"><span>Batería</span><b>${(attrs as any).battery}%</b></div>` : ""}`
-        )
-      );
-      m.addTo(map);
     }
-    // quitar marcadores de activos que ya no están
-    for (const id of Object.keys(markers.current)) {
-      if (!seen.has(id)) { markers.current[id].remove(); delete markers.current[id]; }
+    for (const [id, m] of markers.current) if (!seen.has(id)) { m.remove(); markers.current.delete(id); }
+    if (!fitted.current && seen.size) {
+      fitted.current = true;
+      const focus = sel ? assets.find((a) => a.asset_id === sel && a.lat != null) : null;
+      if (focus) map.jumpTo({ center: [focus.lon!, focus.lat!], zoom: 15 });
+      else fitTo(map, assets.filter((a) => a.lat != null) as { lat: number; lon: number }[]);
     }
-  }, [assets, alarms]);
+  }, [assets, sel]);
 
-  function focus(a: LiveAsset) {
+  const groups = useMemo(() => [...new Set(assets.map((a) => a.group_name).filter(Boolean))] as string[], [assets]);
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: assets.length };
+    for (const a of assets) c[a.state] = (c[a.state] ?? 0) + 1;
+    return c;
+  }, [assets]);
+  const list = assets.filter((a) =>
+    (filter === "all" || a.state === filter) &&
+    (!group || a.group_name === group) &&
+    (!q || `${a.name} ${a.cargo ?? ""} ${a.group_name ?? ""}`.toLowerCase().includes(q.toLowerCase())));
+  const current = assets.find((a) => a.asset_id === sel) ?? null;
+
+  function focus(a: FleetAsset) {
     setSel(a.asset_id);
-    const map = mapRef.current;
-    if (map && a.lat != null && a.lon != null) {
-      map.flyTo({ center: [a.lon, a.lat], zoom: 14 });
-      markers.current[a.asset_id]?.togglePopup();
-    }
+    if (a.lat != null && a.lon != null) mapRef.current?.flyTo({ center: [a.lon, a.lat], zoom: Math.max(mapRef.current.getZoom(), 15), duration: 700 });
+    if (matchMedia("(max-width: 860px)").matches) setPanel(false);
   }
 
-  const online = assets.filter((a) => statusOf(a, alarms.has(a.asset_id)) === "ok").length;
-
   return (
-    <>
-      <div className="ph">
-        <div>
-          <h1>Mapa en vivo</h1>
-          <div className="sub">{assets.length} activos · {online} en línea · {alarms.size} alarma(s) abierta(s)</div>
-        </div>
-      </div>
-      <div className="ops">
-        <div className="aside">
-          <div className="hd"><span>Activos</span><span>{assets.length}</span></div>
-          <div className="alist">
-            {err && <div style={{ padding: 13, color: "var(--red)", fontSize: 12 }}>{err}</div>}
-            {assets.map((a) => {
-              const st = statusOf(a, alarms.has(a.asset_id));
-              return (
-                <div key={a.asset_id} className={"ai" + (sel === a.asset_id ? " sel" : "")} onClick={() => focus(a)}>
-                  <span className="pin" style={{ background: COLOR[st] }} />
-                  <div className="nm">
-                    <b>{a.person_name ?? a.alias ?? "Activo"}</b>
-                    <small>{a.group_name ?? "—"}</small>
-                  </div>
-                  <span className="sp">{a.speed ?? 0} km/h</span>
-                </div>
-              );
-            })}
+    <div className={"live" + (panel ? "" : " closed")}>
+      <section className="live-panel" aria-label="Activos">
+        <div className="lp-head">
+          <div className="search">
+            <Search size={15} aria-hidden="true" />
+            <input type="search" placeholder="Buscar persona, cargo o grupo" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar activo" />
           </div>
+          <div className="seg" role="group" aria-label="Filtrar por estado">
+            {FILTERS.map((f) => (
+              <button key={f} className={filter === f ? "on" : ""} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {f !== "all" && <Signal state={f} size={11} />}
+                {f === "all" ? "Todos" : STATE_LABEL[f]}
+                <span className="n">{counts[f] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+          {groups.length > 0 && (
+            <label className="select">
+              <ListFilter size={14} aria-hidden="true" />
+              <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Filtrar por grupo">
+                <option value="">Todos los grupos</option>
+                {groups.map((g) => <option key={g}>{g}</option>)}
+              </select>
+            </label>
+          )}
         </div>
-        <div id="map" ref={mapEl} />
+        <ul className="alist">
+          {error && (
+            <li className="inline-err" role="alert">
+              No se pudieron cargar los activos: {error}
+              <button className="btn sm" onClick={reload}><RefreshCw size={13} /> Reintentar</button>
+            </li>
+          )}
+          {!loaded && Array.from({ length: 6 }, (_, i) => <li key={i} className="row-skel" aria-hidden="true" />)}
+          {loaded && !list.length && !error && (
+            <li><Empty icon={Search} title={assets.length ? "Ningún activo coincide" : "Todavía no hay activos"}>
+              {assets.length ? "Probá con otro estado, grupo o texto." : "Cargá activos y vinculá sus dispositivos en Configuración."}
+            </Empty></li>
+          )}
+          {list.map((a) => <AssetRow key={a.asset_id} a={a} on={sel === a.asset_id} onClick={() => focus(a)} />)}
+        </ul>
+        <div className="lp-foot">
+          <span>{list.length} de {assets.length}</span>
+          <span>{updatedAt ? `Actualizado ${new Date(updatedAt).toLocaleTimeString("es-AR", { hourCycle: "h23" })}` : ""}</span>
+        </div>
+      </section>
+
+      <div className="live-map">
+        <div ref={mapEl} className="map" role="region" aria-label="Mapa en vivo" />
+        <button className="btn panel-toggle" onClick={() => setPanel(!panel)} aria-expanded={panel}>
+          <ListFilter size={15} /> {panel ? "Ocultar lista" : `Activos (${assets.length})`}
+        </button>
+        {current && <AssetCard a={current} onClose={() => setSel(null)} />}
       </div>
-    </>
+    </div>
+  );
+}
+
+function initials(n: string) {
+  return n.split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase();
+}
+
+function DeviceBits({ a }: { a: FleetAsset }) {
+  const st = a.device?.status ?? {};
+  return (
+    <span className="bits">
+      {typeof st.battery === "number" && (
+        <span className={"bit" + (st.battery < 20 ? " low" : "")} title={`Batería ${st.battery}%`}>
+          {st.battery < 20 ? <BatteryLow size={13} aria-hidden="true" /> : <Battery size={13} aria-hidden="true" />}{Math.round(st.battery)}%
+        </span>
+      )}
+      {typeof st.gps === "boolean" && (
+        <span className={"bit" + (st.gps ? "" : " low")} title={st.gps ? "GPS encendido" : "GPS apagado"}>
+          <Satellite size={13} aria-hidden="true" />{st.gps ? "GPS" : "Sin GPS"}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function AssetRow({ a, on, onClick }: { a: FleetAsset; on: boolean; onClick: () => void }) {
+  return (
+    <li>
+      <button className={`arow r-${a.state}` + (on ? " on" : "")} onClick={onClick} aria-current={on ? "true" : undefined}>
+        <span className="arow-top">
+          <b className="nm">{a.name}</b>
+          <span className="spd num">{a.speed != null ? `${Math.round(a.speed)} km/h` : ""}</span>
+        </span>
+        <span className="arow-bot">
+          <StateTag state={a.state} />
+          <span className="ago">{ago(a.lastSeen)}</span>
+          <DeviceBits a={a} />
+        </span>
+        {a.lat == null && <span className="nopos"><MapPinOff size={12} aria-hidden="true" /> Sin posición</span>}
+      </button>
+    </li>
+  );
+}
+
+function AssetCard({ a, onClose }: { a: FleetAsset; onClose: () => void }) {
+  const d = a.device;
+  return (
+    <aside className="card asset-card" aria-label={`Ficha de ${a.name}`}>
+      <header>
+        <div>
+          <h2>{a.name}</h2>
+          <p className="sub">{[a.cargo, a.group_name].filter(Boolean).join(" · ") || "Sin cargo ni grupo"}</p>
+        </div>
+        <button className="icon-btn" onClick={onClose} aria-label="Cerrar ficha"><X size={16} /></button>
+      </header>
+      {a.alarmType && <div className="alarm-strip">Alarma abierta: {ALARM_LABEL[a.alarmType] ?? a.alarmType}</div>}
+      <dl className="facts">
+        <div><dt>Estado</dt><dd><StateTag state={a.state} /></dd></div>
+        <div><dt>Último reporte</dt><dd>{ago(a.lastSeen)}<small className="num">{a.lastSeen ? new Date(a.lastSeen).toLocaleString("es-AR", { hourCycle: "h23" }) : ""}</small></dd></div>
+        <div><dt>Posición</dt><dd className="num">{a.lat != null ? `${a.lat.toFixed(5)}, ${a.lon!.toFixed(5)}` : "Sin posición"}</dd></div>
+        <div><dt>Velocidad</dt><dd className="num">{a.speed != null ? `${Math.round(a.speed)} km/h` : "—"}</dd></div>
+        <div><dt>Batería / GPS</dt><dd>{d && Object.keys(d.status ?? {}).length ? <DeviceBits a={a} /> : "Sin datos de estado"}</dd></div>
+        <div><dt>Dispositivo</dt><dd>
+          {d ? <span className="dev">{d.kind === "app" ? <Smartphone size={13} aria-hidden="true" /> : <Cpu size={13} aria-hidden="true" />}
+            {d.kind === "app" ? "App" : "Tracker"} {d.model ? `· ${d.model}` : ""}</span> : "Sin dispositivo vinculado"}
+        </dd></div>
+      </dl>
+      <a className="btn primary block" href={href("recorridos", { asset: a.asset_id, r: "hoy" })}>
+        <RouteIcon size={15} aria-hidden="true" /> Ver recorrido de hoy
+      </a>
+    </aside>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
+import { Logo } from "../components/Shell";
 
 export function Login() {
   const [email, setEmail] = useState("");
@@ -12,30 +13,27 @@ export function Login() {
     setBusy(true);
     setErr(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setErr(error.message);
+    if (error) setErr(error.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : error.message);
     setBusy(false);
   }
 
   return (
     <div className="login">
-      <form className="box" onSubmit={submit}>
-        <div className="brandrow">
-          <div className="logo" />
-          <div>
-            <b>Avoir</b>
-            <div className="tag">Field Ops</div>
-          </div>
+      <form className="login-box" onSubmit={submit}>
+        <div className="login-brand">
+          <Logo />
+          <b>Avoir</b>
         </div>
-        <h1>Ingresar</h1>
-        <p>Plataforma de gestión de recursos en campo</p>
+        <h1>Ingresar al centro de operaciones</h1>
+        <p className="sub">Personal y recursos en campo, en vivo.</p>
         <label htmlFor="email">Correo</label>
-        <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+        <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
         <label htmlFor="pass">Contraseña</label>
-        <input id="pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-        <button className="btn primary" disabled={busy} type="submit">
-          {busy ? "Ingresando…" : "Ingresar al panel"}
+        <input id="pass" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        {err && <div className="err" role="alert">{err}</div>}
+        <button className="btn primary block" disabled={busy} type="submit">
+          {busy ? "Ingresando…" : "Ingresar"}
         </button>
-        {err && <div className="err">{err}</div>}
       </form>
     </div>
   );
