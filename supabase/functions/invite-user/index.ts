@@ -2,7 +2,7 @@
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (las inyecta Supabase al desplegar).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const ALLOWED = ["https://auxiliares007-avoir-web.z8ixjp.easypanel.host", "http://localhost:5173"];
+const ALLOWED = ["https://avoir-seven.vercel.app", "https://auxiliares007-avoir-web.z8ixjp.easypanel.host", "http://localhost:5173"];
 const ROLES = ["operator", "agent", "subadmin", "admin"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
