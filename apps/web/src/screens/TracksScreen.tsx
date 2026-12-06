@@ -5,7 +5,7 @@ import { supabase } from "../lib/supabase";
 import { useFleet } from "../lib/fleet";
 import { EVENT_LABEL } from "../lib/data";
 import { summarizeTrack, toCsv, fmtDuration, type TrackPoint } from "../lib/telemetry";
-import { createMap, fitTo, setMapTheme } from "../lib/map";
+import { createMap, fitTo, setMapTheme, showZones } from "../lib/map";
 import { useTheme } from "../lib/theme";
 import { href } from "../lib/route";
 import { Empty, PageHead } from "../components/ui";
@@ -89,6 +89,7 @@ export default function TracksScreen({ params }: { params: URLSearchParams }) {
     const map = createMap(mapEl.current!, theme);
     mapRef.current = map;
     map.on("style.load", () => draw(map, ptsRef.current, sum5(ptsRef.current)));
+    showZones(map, "trk-casing");
     return () => { map.remove(); mapRef.current = null; marks.current = {}; };
   }, []);
   useEffect(() => { if (mapRef.current) setMapTheme(mapRef.current, theme); }, [theme]);

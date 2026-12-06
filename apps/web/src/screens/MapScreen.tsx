@@ -4,7 +4,7 @@ import { Search, Battery, BatteryLow, Satellite, Smartphone, Cpu, X, Route as Ro
 import { useFleet } from "../lib/fleet";
 import { STATE_LABEL, ALARM_LABEL, type FleetAsset, type State } from "../lib/data";
 import { ago } from "../lib/telemetry";
-import { createMap, fitTo, setMapTheme } from "../lib/map";
+import { createMap, fitTo, setMapTheme, showZones } from "../lib/map";
 import { useTheme } from "../lib/theme";
 import { href } from "../lib/route";
 import { Empty, Signal, StateTag } from "../components/ui";
@@ -27,6 +27,7 @@ export default function MapScreen({ params }: { params: URLSearchParams }) {
   useEffect(() => {
     const map = createMap(mapEl.current!, theme);
     mapRef.current = map;
+    showZones(map);
     return () => { map.remove(); mapRef.current = null; markers.current.clear(); };
   }, []);
   useEffect(() => { if (mapRef.current) setMapTheme(mapRef.current, theme); }, [theme]);

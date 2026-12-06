@@ -460,6 +460,8 @@ export type Database = {
           template_id: string
           ts: string
           user_id: string | null
+          task_id: string | null
+          client_id: string | null
         }
         Insert: {
           asset_id?: string | null
@@ -471,6 +473,8 @@ export type Database = {
           template_id: string
           ts?: string
           user_id?: string | null
+          task_id?: string | null
+          client_id?: string | null
         }
         Update: {
           asset_id?: string | null
@@ -482,6 +486,8 @@ export type Database = {
           template_id?: string
           ts?: string
           user_id?: string | null
+          task_id?: string | null
+          client_id?: string | null
         }
         Relationships: [
           {
@@ -770,6 +776,10 @@ export type Database = {
           status: Database["public"]["Enums"]["task_status"]
           title: string | null
           type: string | null
+          form_template_id: string | null
+          started_at: string | null
+          finished_at: string | null
+          notes: string | null
         }
         Insert: {
           asset_id?: string | null
@@ -783,6 +793,10 @@ export type Database = {
           status?: Database["public"]["Enums"]["task_status"]
           title?: string | null
           type?: string | null
+          form_template_id?: string | null
+          started_at?: string | null
+          finished_at?: string | null
+          notes?: string | null
         }
         Update: {
           asset_id?: string | null
@@ -796,6 +810,10 @@ export type Database = {
           status?: Database["public"]["Enums"]["task_status"]
           title?: string | null
           type?: string | null
+          form_template_id?: string | null
+          started_at?: string | null
+          finished_at?: string | null
+          notes?: string | null
         }
         Relationships: [
           {
@@ -971,6 +989,8 @@ export type Database = {
       }
     }
     Functions: {
+      geozones_geojson: { Args: Record<PropertyKey, never>; Returns: Json }
+      control_points_geojson: { Args: Record<PropertyKey, never>; Returns: Json }
       asset_track: {
         Args: { p_asset: string; p_from: string; p_to: string }
         Returns: { ts: string; lat: number; lon: number; speed: number | null }[]
