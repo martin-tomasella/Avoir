@@ -1,0 +1,245 @@
+// Servicio en primer plano: dueño de la sesión, la cola y el GPS. Arranca solo
+// con el equipo y decide el seguimiento por horario, sin depender del fichaje.
+// La UI le habla con sendDataToTask y recibe snapshots con sendDataToMain.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'collector.dart';
+import 'config.dart';
+import 'schedule.dart';
+import 'sqlite_store.dart';
+import 'supa.dart';
+import 'tracker.dart';
+
+const _tickMs = 10000; // flush de posiciones y chequeo de horario
+
+void initService() => FlutterForegroundTask.init(
+      androidNotificationOptions: AndroidNotificationOptions(
+        channelId: 'seguimiento',
+        channelName: 'Seguimiento',
+        channelDescription: 'Estado del seguimiento de ubicación',
+        onlyAlertOnce: true,
+      ),
+      iosNotificationOptions: const IOSNotificationOptions(),
+      foregroundTaskOptions: ForegroundTaskOptions(
+        eventAction: ForegroundTaskEventAction.repeat(_tickMs),
+        autoRunOnBoot: true,
+        autoRunOnMyPackageReplaced: true,
+        allowWakeLock: true,
+        allowWifiLock: true,
+      ),
+    );
+
+Future<void> ensureService() async {
+  if (await FlutterForegroundTask.isRunningService) return;
+  await FlutterForegroundTask.startService(
+    serviceId: 701,
+    serviceTypes: [ForegroundServiceTypes.location],
+    notificationTitle: 'Avoir Campo',
+    notificationText: 'Iniciando…',
+    callback: startCallback,
+  );
+}
+
+@pragma('vm:entry-point')
+void startCallback() => FlutterForegroundTask.setTaskHandler(AvoirTask());
+
+class AvoirTask extends TaskHandler {
+  late SharedPreferences _prefs;
+  late Supa _supa;
+  late CollectorApi _api;
+  late Outbox _outbox;
+  late Tracker _tracker;
+  late PanicSender _panic;
+
+  Session? _session;
+  bool _authLost = false;
+  Schedule _schedule = Schedule.none;
+  int _registerStatus = 0;
+  int _ticks = 0;
+  bool _ready = false;
+  String? _notified;
+
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
+    _prefs = await SharedPreferences.getInstance();
+    final s = _prefs.getString('session');
+    _session = s == null ? null : Session.fromJson(jsonDecode(s) as Map<String, dynamic>);
+    final sch = _prefs.getString('schedule');
+    if (sch != null) _schedule = Schedule.fromJson(jsonDecode(sch) as Map<String, dynamic>);
+
+    var install = _prefs.getString('install_id');
+    if (install == null) {
+      install = uuidV4();
+      await _prefs.setString('install_id', install);
+    }
+    _supa = Supa(supabaseUrl, supabaseKey);
+    _api = CollectorApi(baseUrl: collectorUrl, installId: install, token: _token);
+    _outbox = Outbox(await SqliteStore.open(), _api);
+    await _outbox.init();
+    _tracker = Tracker(_outbox);
+    _panic = PanicSender(_api, _outbox);
+    _panic.state.addListener(_push);
+    _outbox.pending.addListener(_push);
+    _ready = true;
+
+    if (_session != null) await _online();
+    await _evaluate();
+  }
+
+  @override
+  void onRepeatEvent(DateTime timestamp) => unawaited(_tick());
+
+  Future<void> _tick() async {
+    if (!_ready) return;
+    _ticks++;
+    if (_session != null) {
+      if (_ticks % 30 == 0) await _tracker.status(scheduleAssigned: _schedule.assigned); // 5 min
+      if (_ticks % 360 == 0) await _refreshSchedule(); // 1 h
+      unawaited(_outbox.flush());
+    }
+    await _evaluate();
+  }
+
+  @override
+  void onReceiveData(Object data) => unawaited(_command(jsonDecode(data as String) as Map<String, dynamic>));
+
+  Future<void> _command(Map<String, dynamic> c) async {
+    if (!_ready) return;
+    switch (c['cmd']) {
+      case 'login':
+        _session = Session.fromJson(c['session'] as Map<String, dynamic>);
+        _authLost = false;
+        await _prefs.setString('session', jsonEncode(_session!.toJson()));
+        await _online();
+        await _evaluate();
+      case 'logout':
+        if (_session != null && _schedule.active(DateTime.now().toUtc())) {
+          FlutterForegroundTask.sendDataToMain(jsonEncode({'error': 'En horario de trabajo no se puede cerrar sesión.'}));
+          break;
+        }
+        await _tracker.setActive(false, 'logout');
+        await _outbox.flush();
+        final s = _session;
+        _session = null;
+        await _prefs.remove('session');
+        if (s != null) await _supa.logout(s.access);
+        await _evaluate();
+      case 'shift':
+        final start = c['start'] == true;
+        await _prefs.setBool('shift_open', start);
+        await _tracker.shift(start);
+      case 'panic':
+        final p = await _tracker.bestPosition();
+        await _panic.send(lat: p?.latitude, lon: p?.longitude);
+    }
+    _push();
+  }
+
+  /// Con sesión: registrar el equipo y bajar el horario.
+  Future<void> _online() async {
+    _registerStatus = await _api.register();
+    await _refreshSchedule();
+    await _tracker.status(scheduleAssigned: _schedule.assigned);
+    unawaited(_outbox.flush());
+  }
+
+  Future<void> _refreshSchedule() async {
+    final t = await _token();
+    if (t == null) return;
+    final r = await _supa.rpc('app_my_schedule', t);
+    // ponytail: si la RPC no existe o falla se conserva el último horario (o "siempre").
+    if (r is Map<String, dynamic>) {
+      _schedule = Schedule.fromJson({...r, 'fetched_at': DateTime.now().toUtc().toIso8601String()});
+      await _prefs.setString('schedule', jsonEncode(_schedule.toJson()));
+    }
+  }
+
+  /// La única regla: con sesión, en horario y con permiso → se sigue.
+  Future<void> _evaluate() async {
+    final now = DateTime.now().toUtc();
+    final inHours = _schedule.active(now);
+    final perm = await Geolocator.checkPermission();
+    final permOk = perm == LocationPermission.always || perm == LocationPermission.whileInUse;
+    final on = _session != null && inHours && permOk;
+    final reason = _session == null ? 'logout' : !permOk ? 'no_permission' : 'schedule';
+    await _tracker.setActive(on, reason);
+
+    final next = _schedule.nextChange(now);
+    final text = _session == null
+        ? (_authLost ? 'Sesión vencida: abrí la app para ingresar' : 'Sin sesión')
+        : !permOk
+            ? 'Sin permiso de ubicación: abrí la app'
+            : on
+                ? 'En horario: siguiendo tu ubicación${next == null ? '' : ' hasta ${_hhmm(next.toLocal())}'}'
+                : 'Fuera de horario: sin seguimiento${next == null ? '' : ' (vuelve ${_hhmm(next.toLocal())})'}';
+    if (text != _notified) {
+      _notified = text;
+      unawaited(FlutterForegroundTask.updateService(notificationText: text));
+    }
+    _push();
+  }
+
+  Future<String?> _token() async {
+    final s = _session;
+    if (s == null) return null;
+    if (!s.stale) return s.access;
+    // Un solo refresh a la vez: dos con el mismo refresh token pueden revocar la sesión.
+    return _refreshing ??= _refresh(s).whenComplete(() => _refreshing = null);
+  }
+
+  Future<String?>? _refreshing;
+
+  Future<String?> _refresh(Session s) async {
+    try {
+      final n = await _supa.refresh(s.refresh);
+      if (n == null) {
+        // refresh revocado: hay que volver a ingresar; la cola espera.
+        _session = null;
+        _authLost = true;
+        await _prefs.remove('session');
+        unawaited(_evaluate());
+        return null;
+      }
+      _session = n;
+      await _prefs.setString('session', jsonEncode(n.toJson()));
+      return n.access;
+    } on Exception {
+      return s.access; // sin red: va el token viejo; el colector responde 401 y la cola reintenta
+    }
+  }
+
+  void _push() {
+    if (!_ready) return;
+    final now = DateTime.now().toUtc();
+    FlutterForegroundTask.sendDataToMain(jsonEncode({
+      'signed_in': _session != null,
+      'auth_lost': _authLost,
+      'tracking': _tracker.tracking,
+      'interval_s': _tracker.interval?.inSeconds,
+      'in_hours': _schedule.active(now),
+      'schedule': _schedule.assigned,
+      'next_change': _schedule.nextChange(now)?.toIso8601String(),
+      'shift_open': _prefs.getBool('shift_open') ?? false,
+      'pending': _outbox.pending.value,
+      'last_sent': _outbox.lastSent.value?.toIso8601String(),
+      'register': _registerStatus,
+      'panic': _panic.state.value.name,
+    }));
+  }
+
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
+    if (!_ready) return;
+    // ponytail: si Android mata el servicio sin onDestroy, el hueco se ve en el
+    // recorrido y en last_report_at; autoRunOnBoot lo levanta tras reiniciar.
+    await _tracker.setActive(false, 'service_stopped');
+    await _outbox.flush();
+  }
+}
+
+String _hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

@@ -1,66 +1,41 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'collector.dart';
-import 'sqlite_store.dart';
-import 'tracker.dart';
+import 'collector.dart' show PanicState;
+import 'config.dart';
+import 'service.dart';
+import 'supa.dart';
 
-const supabaseUrl = String.fromEnvironment(
-  'SUPABASE_URL',
-  defaultValue: 'https://ohmovnyeypeppswqxzhx.supabase.co',
-);
-// Clave publishable (pública por diseño; la protección es RLS).
-const supabaseKey = String.fromEnvironment(
-  'SUPABASE_ANON_KEY',
-  defaultValue: 'sb_publishable_9U71UpqT8_-ZAUTSJ8o_Gw_S1vFhxDb',
-);
-const collectorUrl = String.fromEnvironment(
-  'COLLECTOR_URL',
-  defaultValue: 'https://auxiliares007-avoir-colector.z8ixjp.easypanel.host',
-);
-// ponytail: sin certificate pinning en el piloto; agregarlo (SecurityContext con
-// el CA/hash del colector) antes de producción.
+/// Último estado que publicó el servicio (null = todavía no respondió).
+final svc = ValueNotifier<Map<String, dynamic>?>(null);
+final svcError = ValueNotifier<String?>(null);
 
-late final CollectorApi api;
-late final Outbox outbox;
-late final Tracker tracker;
-late final PanicSender panic;
-
-GoTrueClient get auth => Supabase.instance.client.auth;
+void _send(Map<String, Object?> cmd) => FlutterForegroundTask.sendDataToTask(jsonEncode(cmd));
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
-  final prefs = await SharedPreferences.getInstance();
-  var install = prefs.getString('install_id');
-  if (install == null) {
-    install = uuidV4();
-    await prefs.setString('install_id', install);
-  }
-  api = CollectorApi(baseUrl: collectorUrl, installId: install, token: _token);
-  outbox = Outbox(await SqliteStore.open(), api);
-  await outbox.init();
-  tracker = Tracker(outbox, prefs);
-  panic = PanicSender(api, outbox);
-  if (auth.currentSession != null) await tracker.resume();
-  runApp(const AvoirApp());
-}
-
-Future<String?> _token() async {
-  var s = auth.currentSession;
-  if (s != null && s.isExpired) {
-    try {
-      s = (await auth.refreshSession()).session ?? s;
-    } on Exception {
-      // sin red: va el token viejo, el colector responde 401 y la cola reintenta
+  FlutterForegroundTask.initCommunicationPort();
+  FlutterForegroundTask.addTaskDataCallback((data) {
+    final m = jsonDecode(data as String) as Map<String, dynamic>;
+    if (m['error'] != null) {
+      svcError.value = m['error'] as String;
+    } else {
+      svc.value = m;
     }
+  });
+  initService();
+  // El servicio vive siempre (arranca con el equipo); la UI lo muestra y le da órdenes.
+  // Android no deja arrancar un servicio de ubicación sin permiso: la primera vez arranca tras el login.
+  if (await Permission.locationWhenInUse.isGranted) {
+    await ensureService();
+    _send({'cmd': 'snapshot'});
   }
-  return s?.accessToken;
+  runApp(const AvoirApp());
 }
 
 class AvoirApp extends StatelessWidget {
@@ -71,17 +46,53 @@ class AvoirApp extends StatelessWidget {
     return MaterialApp(
       title: 'Avoir Campo',
       theme: ThemeData(colorSchemeSeed: Colors.indigo),
-      home: StreamBuilder<AuthState>(
-        stream: auth.onAuthStateChange,
-        builder: (context, _) =>
-            auth.currentSession == null ? const LoginPage() : const HomePage(),
+      home: ValueListenableBuilder<Map<String, dynamic>?>(
+        valueListenable: svc,
+        builder: (context, s, _) =>
+            s?['signed_in'] == true ? const HomePage() : LoginPage(expired: s?['auth_lost'] == true),
       ),
     );
   }
 }
 
+/// Consentimiento + permisos. Se piden al ingresar porque el seguimiento lo
+/// activa el horario de la empresa, no un botón.
+Future<bool> askPermissions(BuildContext context) async {
+  if (await Permission.locationAlways.isGranted) return true;
+  if (!context.mounted) return false;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Ubicación en horario de trabajo'),
+      content: const Text(
+        'Durante tu horario laboral (el que define tu empresa), Avoir Campo registra '
+        'tu ubicación precisa —también con la app cerrada— y la envía a tu empresa. '
+        'Registra un punto cuando te movés más de 6 m o cambiás 3 m de altura, y '
+        'muestrea más seguido cuanto más rápido vas. Fuera de horario no registra '
+        'ubicación.\n\n'
+        'Te vamos a pedir: ubicación precisa, "Permitir todo el tiempo", '
+        'notificaciones (para mostrar el estado) y no optimizar la batería de la app.',
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No acepto')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Acepto')),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  if (!(await Permission.locationWhenInUse.request()).isGranted) return false;
+  await Permission.notification.request();
+  await Permission.locationAlways.request(); // si lo niega, el estado se lo informa a la empresa
+  if (!await FlutterForegroundTask.isIgnoringBatteryOptimizations) {
+    await FlutterForegroundTask.requestIgnoreBatteryOptimization();
+  }
+  return true;
+}
+
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.expired = false});
+
+  final bool expired;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -99,7 +110,25 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
     });
     try {
-      await auth.signInWithPassword(email: _email.text.trim(), password: _pass.text);
+      final session = await Supa(supabaseUrl, supabaseKey).password(_email.text.trim(), _pass.text);
+      if (!mounted) return;
+      if (!await askPermissions(context)) {
+        _error = 'Sin permiso de ubicación no se puede usar la app.';
+      } else {
+        await ensureService();
+        // Un servicio recién arrancado publica su primer estado al estar listo.
+        if (svc.value == null) {
+          final ready = Completer<void>();
+          void l() {
+            if (!ready.isCompleted) ready.complete();
+          }
+
+          svc.addListener(l);
+          await ready.future.timeout(const Duration(seconds: 20), onTimeout: () {});
+          svc.removeListener(l);
+        }
+        _send({'cmd': 'login', 'session': session.toJson()});
+      }
     } on AuthException catch (e) {
       _error = e.message;
     } on Exception {
@@ -122,6 +151,11 @@ class _LoginPageState extends State<LoginPage> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
+          if (widget.expired)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
+              child: Text('Tu sesión venció. Ingresá de nuevo.', style: TextStyle(color: Colors.red)),
+            ),
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
@@ -159,129 +193,92 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  int? _registerStatus;
-  bool _busy = false;
-
   @override
   void initState() {
     super.initState();
-    _register();
+    svcError.addListener(_onError);
   }
 
-  Future<void> _register() async {
-    final s = await api.register();
-    if (mounted) setState(() => _registerStatus = s);
-    unawaited(outbox.flush());
+  @override
+  void dispose() {
+    svcError.removeListener(_onError);
+    super.dispose();
   }
 
-  /// Consentimiento + permisos, pedidos en el momento de usarlos.
-  Future<bool> _askPermissions() async {
-    if (await Permission.locationAlways.isGranted) return true;
-    if (!mounted) return false;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ubicación durante la jornada'),
-        content: const Text(
-          'Mientras tu jornada esté abierta, Avoir Campo registra tu ubicación '
-          'precisa cada 30 segundos, también con la app en segundo plano, y la '
-          'envía a tu empresa. Al terminar la jornada deja de registrarla.\n\n'
-          'Te vamos a pedir: ubicación precisa, ubicación "Permitir todo el '
-          'tiempo" y notificaciones (para mostrar que la jornada está activa).',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No acepto')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Acepto')),
-        ],
-      ),
-    );
-    if (ok != true) return false;
-    if (!(await Permission.locationWhenInUse.request()).isGranted) {
-      _snack('Sin permiso de ubicación no se puede abrir la jornada.');
-      return false;
-    }
-    await Permission.notification.request();
-    if (!(await Permission.locationAlways.request()).isGranted) {
-      _snack('Sin "Permitir todo el tiempo" la ubicación puede cortarse en segundo plano.');
-    }
-    return true;
+  void _onError() {
+    final e = svcError.value;
+    if (e == null || !mounted) return;
+    svcError.value = null;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e)));
   }
 
-  Future<void> _toggleShift() async {
-    setState(() => _busy = true);
-    if (tracker.shiftOpen.value) {
-      await tracker.endShift();
-    } else if (await _askPermissions()) {
-      await tracker.startShift();
-    }
-    if (mounted) setState(() => _busy = false);
-  }
-
-  Future<void> _panic() async {
+  void _panic() {
     unawaited(HapticFeedback.heavyImpact());
-    final p = await tracker.bestPosition();
-    await panic.send(lat: p?.latitude, lon: p?.longitude);
-  }
-
-  void _snack(String text) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    _send({'cmd': 'panic'});
   }
 
   @override
   Widget build(BuildContext context) {
     final big = Theme.of(context).textTheme.titleLarge;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Avoir Campo'),
-        actions: [
-          ValueListenableBuilder<bool>(
-            valueListenable: tracker.shiftOpen,
-            builder: (context, open, _) => IconButton(
-              tooltip: open ? 'Terminá la jornada para salir' : 'Salir',
-              icon: const Icon(Icons.logout),
-              onPressed: open ? null : () => auth.signOut(),
-            ),
+    return ValueListenableBuilder<Map<String, dynamic>?>(
+      valueListenable: svc,
+      builder: (context, snap, _) {
+        final s = snap ?? const <String, dynamic>{};
+        final tracking = s['tracking'] == true;
+        final inHours = s['in_hours'] == true;
+        final open = s['shift_open'] == true;
+        final next = DateTime.tryParse(s['next_change'] as String? ?? '')?.toLocal();
+        final last = DateTime.tryParse(s['last_sent'] as String? ?? '')?.toLocal();
+        final reg = s['register'] as int? ?? 0;
+        final panic = PanicState.values.asNameMap()[s['panic']] ?? PanicState.idle;
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Avoir Campo'),
+            actions: [
+              IconButton(
+                tooltip: inHours ? 'En horario de trabajo no se puede salir' : 'Salir',
+                icon: const Icon(Icons.logout),
+                onPressed: inHours ? null : () => _send({'cmd': 'logout'}),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: Listenable.merge(
-          [tracker.shiftOpen, outbox.pending, outbox.lastSent, panic.state],
-        ),
-        builder: (context, _) {
-          final open = tracker.shiftOpen.value;
-          final last = outbox.lastSent.value;
-          return ListView(
+          body: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Text(open ? 'Jornada ABIERTA' : 'Jornada cerrada',
+              Text(tracking ? 'Seguimiento ACTIVO' : (inHours ? 'Seguimiento detenido' : 'Fuera de horario'),
                   style: big?.copyWith(
-                      color: open ? Colors.green.shade800 : null, fontWeight: FontWeight.bold)),
+                      color: tracking ? Colors.green.shade800 : (inHours ? Colors.red : null),
+                      fontWeight: FontWeight.bold)),
+              Text(
+                s['schedule'] == true
+                    ? (next == null ? 'Según tu horario laboral' : '${tracking ? 'Hasta' : 'Vuelve'} ${_hhmm(next)}')
+                    : 'Sin horario asignado: seguimiento continuo',
+              ),
+              if (tracking && s['interval_s'] != null) Text('Muestreo: cada ${s['interval_s']} s'),
               const SizedBox(height: 8),
               Text('Último envío: ${last == null ? '—' : _hhmm(last)}', style: big),
-              Text('Pendientes: ${outbox.pending.value}', style: big),
-              if (_registerStatus != null && (_registerStatus! < 200 || _registerStatus! >= 300))
-                Text('Dispositivo no registrado (${_registerStatus == 0 ? 'sin red' : 'HTTP $_registerStatus'})',
+              Text('Pendientes: ${s['pending'] ?? 0}', style: big),
+              if (reg < 200 || reg >= 300)
+                Text('Dispositivo no registrado (${reg == 0 ? 'sin red' : 'HTTP $reg'})',
                     style: const TextStyle(color: Colors.red)),
               const SizedBox(height: 24),
+              // Fichaje = asistencia. No prende ni apaga el seguimiento.
               SizedBox(
-                height: 72,
+                height: 64,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(
-                      backgroundColor: open ? Colors.blueGrey : Colors.green.shade700),
-                  onPressed: _busy ? null : _toggleShift,
-                  child: Text(open ? 'Terminar jornada' : 'Iniciar jornada',
-                      style: const TextStyle(fontSize: 22)),
+                  style: FilledButton.styleFrom(backgroundColor: open ? Colors.blueGrey : Colors.green.shade700),
+                  onPressed: () => _send({'cmd': 'shift', 'start': !open}),
+                  child: Text(open ? 'Marcar salida' : 'Marcar entrada', style: const TextStyle(fontSize: 22)),
                 ),
               ),
               const SizedBox(height: 40),
-              Center(child: PanicButton(onFire: _panic, enabled: panic.state.value != PanicState.sending)),
+              Center(child: PanicButton(onFire: _panic, enabled: panic != PanicState.sending)),
               const SizedBox(height: 12),
-              Center(child: Text(_panicText(panic.state.value), style: big)),
+              Center(child: Text(_panicText(panic), style: big)),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
