@@ -38,7 +38,8 @@ class Tracker {
     }
   }
 
-  Future<void> shift(bool start) => outbox.add(_event(start ? 'shift_start' : 'shift_end'));
+  /// Eventos de jornada (fichaje, pausas, pedidos de ausencia): se informan, no tocan el seguimiento.
+  Future<void> event(String type, [Map<String, Object?>? payload]) => outbox.add(_event(type, payload));
 
   Future<Position?> bestPosition() async {
     if (lastPos != null) return lastPos;

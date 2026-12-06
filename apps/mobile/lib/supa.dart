@@ -12,6 +12,16 @@ class Session {
 
   bool get stale => DateTime.now().isAfter(expiresAt.subtract(const Duration(minutes: 2)));
 
+  /// Email del JWT (solo para mostrar; no se valida acá).
+  String? get email {
+    try {
+      final p = access.split('.')[1];
+      return (jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(p)))) as Map)['email'] as String?;
+    } on Object {
+      return null;
+    }
+  }
+
   factory Session.fromJson(Map<String, dynamic> j) => Session(
         j['access_token'] as String,
         j['refresh_token'] as String,

@@ -100,9 +100,43 @@ class AvoirTask extends TaskHandler {
     if (_session != null) {
       if (_ticks % 30 == 0) await _tracker.status(scheduleAssigned: _schedule.assigned); // 5 min
       if (_ticks % 360 == 0) await _refreshSchedule(); // 1 h
+      if (_ticks % 3 == 0) await _flushForms(); // 30 s
       unawaited(_outbox.flush());
     }
     await _evaluate();
+  }
+
+  // ── Formularios offline: se guardan y se reintentan; client_id hace el envío idempotente.
+  List<Map<String, dynamic>> get _forms =>
+      (jsonDecode(_prefs.getString('forms') ?? '[]') as List).cast<Map<String, dynamic>>();
+
+  Future<void> _saveForms(List<Map<String, dynamic>> f) =>
+      _prefs.setString('forms', jsonEncode(f.length > 50 ? f.sublist(f.length - 50) : f));
+
+  Future<void> _flushForms() async {
+    final all = _forms;
+    if (!all.any((f) => f['sent'] != true)) return;
+    final t = await _token();
+    if (t == null) return;
+    var changed = false;
+    for (final f in all.where((f) => f['sent'] != true)) {
+      final r = await _supa.rpc('app_submit_form', t, {
+        'p_client_id': f['client_id'],
+        'p_template': f['template_id'],
+        'p_data': f['data'],
+        'p_ts': f['ts'],
+        'p_lat': f['lat'],
+        'p_lon': f['lon'],
+        'p_task': f['task_id'],
+      });
+      if (r == null) break; // sin red: el resto espera
+      f['sent'] = true;
+      changed = true;
+    }
+    if (changed) {
+      await _saveForms(all);
+      _push();
+    }
   }
 
   @override
@@ -132,7 +166,57 @@ class AvoirTask extends TaskHandler {
       case 'shift':
         final start = c['start'] == true;
         await _prefs.setBool('shift_open', start);
-        await _tracker.shift(start);
+        if (start) {
+          await _prefs.setString('shift_since', DateTime.now().toUtc().toIso8601String());
+        } else {
+          await _prefs.remove('shift_since');
+          await _prefs.remove('pause');
+        }
+        await _tracker.event(start ? 'shift_start' : 'shift_end');
+      case 'pause':
+        // La pausa se informa; el seguimiento sigue (la regla no la decide el empleado).
+        final reason = c['reason'] as String?;
+        if (reason == null) {
+          await _prefs.remove('pause');
+          await _tracker.event('pause_end');
+        } else {
+          await _prefs.setString('pause', jsonEncode({'reason': reason, 'since': DateTime.now().toUtc().toIso8601String()}));
+          await _tracker.event('pause_start', {'reason': reason});
+        }
+      case 'absence':
+        // Pedido de ausencia: la empresa lo aprueba cargando la excepción en la web.
+        await _tracker.event('absence_request', {
+          'reason': c['reason'],
+          'from': c['from'],
+          'to': c['to'],
+          if ((c['note'] as String?)?.isNotEmpty ?? false) 'note': c['note'],
+        });
+      case 'form':
+        final p = await _tracker.bestPosition();
+        await _saveForms([
+          ..._forms,
+          {
+            'client_id': uuidV4(),
+            'template_id': c['template_id'],
+            'name': c['name'],
+            'task_id': c['task_id'],
+            'data': c['data'],
+            'ts': DateTime.now().toUtc().toIso8601String(),
+            'lat': p?.latitude,
+            'lon': p?.longitude,
+            'sent': false,
+          },
+        ]);
+        _push();
+        await _flushForms();
+      case 'rpc':
+        // La UI no tiene sesión propia: el servicio hace la llamada con su token.
+        final t = await _token();
+        final r = t == null
+            ? null
+            : await _supa.rpc(c['fn'] as String, t, (c['args'] as Map?)?.cast<String, Object?>() ?? const {});
+        FlutterForegroundTask.sendDataToMain(jsonEncode({'rpc_id': c['id'], 'result': r}));
+        return;
       case 'panic':
         final p = await _tracker.bestPosition();
         await _panic.send(lat: p?.latitude, lon: p?.longitude);
@@ -219,15 +303,19 @@ class AvoirTask extends TaskHandler {
     FlutterForegroundTask.sendDataToMain(jsonEncode({
       'signed_in': _session != null,
       'auth_lost': _authLost,
+      'email': _session?.email,
       'tracking': _tracker.tracking,
-      'interval_s': _tracker.interval?.inSeconds,
       'in_hours': _schedule.active(now),
       'schedule': _schedule.assigned,
-      'next_change': _schedule.nextChange(now)?.toIso8601String(),
+      'windows': _schedule.toJson()['windows'],
       'shift_open': _prefs.getBool('shift_open') ?? false,
+      'shift_since': _prefs.getString('shift_since'),
+      'pause': _prefs.getString('pause') == null ? null : jsonDecode(_prefs.getString('pause')!),
+      'forms': [for (final f in _forms.reversed) {'name': f['name'], 'ts': f['ts'], 'sent': f['sent']}],
       'pending': _outbox.pending.value,
       'last_sent': _outbox.lastSent.value?.toIso8601String(),
       'register': _registerStatus,
+      'install': _prefs.getString('install_id'),
       'panic': _panic.state.value.name,
     }));
   }
