@@ -5,40 +5,34 @@ import { useTheme } from "./theme";
 
 export type Theme = "dark" | "light";
 
-const OFM = "https://tiles.openfreemap.org/styles/";
-const LIGHT = MAP_STYLE || OFM + "liberty";
-// Con estilo propio (VITE_MAP_STYLE fuera de OpenFreeMap) se usa tal cual en ambos temas.
-const OWN = !!MAP_STYLE && !MAP_STYLE.startsWith(OFM);
-
 /**
- * Modo oscuro: positron de OpenFreeMap recoloreado al cargar (no un filtro CSS, que también
- * invertiría los recorridos y marcadores dibujados encima).
- * ponytail: recoloreo por tipo de capa e id; si OpenFreeMap publica un estilo oscuro estable, usarlo directo.
+ * Base: teselas estándar de OpenStreetMap. Modo oscuro: las mismas teselas invertidas y
+ * desaturadas por el propio renderer (no un filtro CSS, que también invertiría los
+ * recorridos y marcadores dibujados encima). VITE_MAP_STYLE, si está, se usa tal cual.
+ * ponytail: tile.openstreetmap.org es para uso moderado (política de uso de OSM);
+ * con muchos operadores conectados, pasar a un proveedor de teselas o servidor propio.
  */
-function darken(_prev: StyleSpecification | undefined, next: StyleSpecification): StyleSpecification {
-  for (const l of next.layers) {
-    const id = l.id;
-    const water = /water|ocean|river|lake/.test(id);
-    const p = ((l as { paint?: Record<string, unknown> }).paint ??= {});
-    if (l.type === "background") p["background-color"] = "#0c1318";
-    else if (l.type === "fill") {
-      p["fill-color"] = water ? "#08161f" : /building/.test(id) ? "#18232b" : /park|wood|grass|green/.test(id) ? "#101c18" : "#111a20";
-      delete p["fill-pattern"];
-    } else if (l.type === "line") {
-      p["line-color"] = water ? "#0e2230" : /boundary|admin/.test(id) ? "#3b4b57"
-        : /motorway|trunk|primary/.test(id) ? "#33434f" : "#222e37";
-    } else if (l.type === "symbol") {
-      p["text-color"] = "#8d9ea9";
-      p["text-halo-color"] = "#0c1318";
-    }
-  }
-  return next;
+function osm(theme: Theme): StyleSpecification {
+  const dark = theme === "dark";
+  return {
+    version: 8,
+    sources: {
+      osm: {
+        type: "raster", tileSize: 256, maxzoom: 19, tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+        attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+      },
+    },
+    layers: [
+      { id: "bg", type: "background", paint: { "background-color": dark ? "#141316" : "#f2efe9" } },
+      {
+        id: "osm", type: "raster", source: "osm",
+        paint: dark ? { "raster-brightness-min": 0.92, "raster-brightness-max": 0.06, "raster-hue-rotate": 180, "raster-saturation": -1, "raster-contrast": 0.05 } : {},
+      },
+    ],
+  };
 }
 
-function styleFor(theme: Theme) {
-  if (OWN || theme === "light") return { url: LIGHT, transformStyle: undefined };
-  return { url: OFM + "positron", transformStyle: darken };
-}
+const styleFor = (theme: Theme): string | StyleSpecification => MAP_STYLE || osm(theme);
 
 export function createMap(container: HTMLElement, theme: Theme): maplibregl.Map {
   const map = new maplibregl.Map({
@@ -47,14 +41,20 @@ export function createMap(container: HTMLElement, theme: Theme): maplibregl.Map 
     zoom: 11,
     attributionControl: { compact: true },
   });
+  map.on("style.load", () => ready.add(map));
   setMapTheme(map, theme);
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
   return map;
 }
 
+// Estilo cargado (capas propias ya se pueden agregar). No usar map.isStyleLoaded(): con teselas
+// raster queda en false mientras bajan las teselas y lo dibujado en ese lapso se perdía.
+const ready = new WeakSet<maplibregl.Map>();
+export const styleReady = (map: maplibregl.Map) => ready.has(map);
+
 export function setMapTheme(map: maplibregl.Map, theme: Theme) {
-  const s = styleFor(theme);
-  map.setStyle(s.url, { transformStyle: s.transformStyle });
+  ready.delete(map);
+  map.setStyle(styleFor(theme));
 }
 
 export function fitTo(map: maplibregl.Map, pts: { lat: number; lon: number }[], maxZoom = 15) {
@@ -89,7 +89,7 @@ export async function fetchGeo(fn: "geozones_geojson" | "control_points_geojson"
   return (data as unknown as FC) ?? EMPTY;
 }
 
-export const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#8293ff";
+export const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#e86bd8";
 
 /** Crea o actualiza una fuente GeoJSON con sus capas (se vuelve a llamar tras cada cambio de estilo). */
 export function setGeo(map: maplibregl.Map, id: string, data: FC, layers: LayerSpecification[], before?: string) {
@@ -111,7 +111,7 @@ export function zoneLayers(src: string): LayerSpecification[] {
 export function showZones(map: maplibregl.Map, before?: string) {
   let fc: FC | null = null;
   const draw = () => {
-    if (!fc || !map.isStyleLoaded()) return;
+    if (!fc || !styleReady(map)) return;
     setGeo(map, "zones", { ...fc, features: fc.features.filter((f) => f.properties?.active) }, zoneLayers("zones"), before);
   };
   map.on("style.load", draw);

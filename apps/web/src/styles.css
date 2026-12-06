@@ -1,27 +1,27 @@
 /* Avoir — sistema visual "sala de monitoreo". Tokens primero; ver DESIGN.md. */
 :root {
-  /* superficie (oscuro, por defecto) */
-  --bg: #0b1217;
-  --surface: #111b22;
-  --surface-2: #16232c;
-  --surface-3: #1d2c37;
-  --line: #22323d;
-  --line-strong: #31454f;
-  --text: #e3ebf0;
-  --muted: #98a9b4;
-  --faint: #73858f;
-  /* acento: azul pervinca, lejos de los colores de estado */
-  --accent: #8293ff;
-  --accent-ink: #0a0f22;
-  --accent-soft: rgba(130, 147, 255, .14);
+  /* superficie (oscuro "carbón", por defecto): negro neutro con un leve tinte violeta */
+  --bg: #0c0b0d;
+  --surface: #141316;
+  --surface-2: #1b1a1e;
+  --surface-3: #242228;
+  --line: #29272d;
+  --line-strong: #38353d;
+  --text: #eeecf0;
+  --muted: #a7a3ad;
+  --faint: #827e88;
+  /* acento: fucsia, lejos de los colores de estado */
+  --accent: #e86bd8;
+  --accent-ink: #1c0619;
+  --accent-soft: rgba(232, 107, 216, .15);
   /* estados */
   --online: #3dd68c;
   --recent: #edb43f;
-  --offline: #7e8e9a;
+  --offline: #8a8590;
   --alarm: #ff5468;
   --online-soft: rgba(61, 214, 140, .13);
   --recent-soft: rgba(237, 180, 63, .13);
-  --offline-soft: rgba(126, 142, 154, .14);
+  --offline-soft: rgba(138, 133, 144, .14);
   --alarm-soft: rgba(255, 84, 104, .15);
   /* tipografía */
   --sans: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif;
@@ -318,7 +318,7 @@ input::placeholder { color: var(--faint); }
 /* marcadores */
 .mk {
   display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%;
-  border: 2px solid var(--surface); color: #0b1217; font: 700 10px var(--sans); letter-spacing: .02em;
+  border: 2px solid var(--surface); color: #0c0b0d; font: 700 10px var(--sans); letter-spacing: .02em;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .45); transition: transform .2s var(--ease);
 }
 .mk:hover, .mk.sel { transform: scale(1.18); z-index: 3; }
