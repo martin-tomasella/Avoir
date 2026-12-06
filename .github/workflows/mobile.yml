@@ -40,7 +40,15 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
-      # Firma debug (ver android/app/build.gradle.kts) — solo para el piloto.
+      # Firma fija con el keystore del secret ANDROID_KEYSTORE_B64 (ver android/app/build.gradle.kts).
+      # Sin el secret firma con debug: el APK sirve para instalar de cero, no para actualizar.
+      - name: Keystore
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > $RUNNER_TEMP/avoir.jks; echo "AVOIR_KEYSTORE=$RUNNER_TEMP/avoir.jks" >> $GITHUB_ENV
+          else echo "::warning::Sin ANDROID_KEYSTORE_B64: firma debug, no sirve para actualizar"; fi
+
       - run: flutter build apk --release --dart-define=COLLECTOR_URL=$COLLECTOR_URL
 
       - uses: actions/upload-artifact@v4

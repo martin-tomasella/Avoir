@@ -22,10 +22,21 @@ android {
         versionName = flutter.versionName
     }
 
+    // Firma fija: sin ella cada build de CI sale con una clave debug distinta y
+    // Android rechaza la actualización. El keystore llega del secret ANDROID_KEYSTORE_B64.
+    val ks = System.getenv("AVOIR_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (ks != null) create("avoir") {
+            storeFile = ks
+            storePassword = "avoir-campo-piloto"  // la protección es el keystore (secret), no la contraseña
+            keyAlias = "avoir"
+            keyPassword = "avoir-campo-piloto"
+        }
+    }
+
     buildTypes {
         release {
-            // ponytail: firma debug para el piloto; keystore propio (secrets de CI) antes de distribuir fuera del piloto.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (ks != null) "avoir" else "debug")
         }
     }
 }
