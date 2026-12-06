@@ -251,14 +251,20 @@ $$;
 
 drop function if exists collector_api.ingest_device(text, jsonb);
 create or replace function collector_api.ingest_device(p_protocol uuid, p_identifier text, p_msgs jsonb) returns jsonb
-  language sql security definer set search_path = '' as $$
-  select coalesce(
-    private.ingest((select d.id from public.device d
-                      join public.company c on c.id = d.company_id and c.active
-                      join public.protocol p on p.id = p_protocol and p.status = 'homologado' and p.name = d.protocol
-                     where d.identifier = p_identifier and d.kind = 'hardware' and d.active), p_msgs),
-    jsonb_build_object('unknown', true))
-$$;
+  language plpgsql security definer set search_path = '' as $$
+declare v uuid; r jsonb;
+begin
+  select d.id into v from public.device d
+    join public.company c on c.id = d.company_id and c.active
+    join public.protocol p on p.id = p_protocol and p.status = 'homologado' and p.name = d.protocol
+   where d.identifier = p_identifier and d.kind = 'hardware' and d.active;
+  if v is null then
+    return jsonb_build_object('unknown', true);
+  end if;
+  r := private.ingest(v, p_msgs);
+  perform private.log_ingest(v, 'tracker', r);  -- 0008
+  return r;
+end $$;
 
 revoke execute on function collector_api.log_frames(jsonb), collector_api.list_protocols(),
   collector_api.ingest_device(uuid, text, jsonb) from public, anon, authenticated;
