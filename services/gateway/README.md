@@ -55,9 +55,10 @@ El colector no tiene credenciales propias: reenvía el JWT del usuario a las RPC
 |---|---|---|---|
 | `POST /v1/app/register` | `{"install": "<8-64>"}` | `register_app_device(p_install)` | `{device_id}` |
 | `POST /v1/app/ingest` | `{"install", "msgs": [...]}` (≤500) | `ingest_app(p_install, p_msgs)` | `{received,pos,evt,rejected}` |
-| `GET /healthz` | — | — | `{ok:true}` |
+| `POST /v1/app/rpc/:name` | objeto de argumentos (≤256 KB) | `app_my_tasks`, `app_task_set_status`, `app_forms`, `app_submit_form` (allowlist; otro nombre → 404) | lo que devuelva la RPC |
+| `GET /healthz` | — | — | `{ok, uptime_s, version, app:{requests,ok,errors,last_ok_at,last_error_at,last_error}, tcp:{listeners,connections}}` (CORS `*`, sin datos personales) |
 
-Ambas rutas POST exigen `Authorization: Bearer <JWT Supabase>`.
+Las rutas POST exigen `Authorization: Bearer <JWT Supabase>`.
 Mensajes: `position {ts,lat,lon,speed?,heading?,altitude?,satellites?,attributes?}`,
 `event {ts,type: panic|shift_start|shift_end|sensor_temp|sensor_hum|power_cut|input,lat?,lon?,payload?}`,
 `status {ts,battery?,gps?,permissions?,charging?}` (cada uno con `kind`).
@@ -73,3 +74,31 @@ set -a; . ./.env; set +a; npm start
 npm test                           # node:test con Supabase falso local
 docker build -t avoir-gateway . && docker run --env-file .env -p 8080:8080 avoir-gateway
 ```
+
+## Trackers por TCP/UDP (protocolos declarativos)
+Cada protocolo es una **definición JSON del DSL** (`src/dsl.ts`), no código: se carga en
+`protocol_version` (`supabase/migrations/0009_protocols.sql`) y el colector la lee de
+`collector_api.list_protocols()` cada 30 s, abriendo un listener en su puerto (5000-5049).
+Se activa con `COLLECTOR_DB_URL` (Postgres, rol `collector`); sin ella solo corre la entrada HTTP.
+
+Homologación: `borrador` → `assign_port` (**prueba**: el colector solo guarda tramas en `raw_frame`)
+→ casos dorados (`test_case`) → `save_golden_report` (estampa hash de la definición y cantidad de casos)
+→ `publish_version` (exige `fail=0`, mismo hash y casos ≥1) → **homologado**: `ingest_device`
+y ACK recién después del commit. IMEI desconocido: ACK de login, trama a `raw_frame` (vista `quarantine`)
+y nunca ingesta; `assign_device` lo da de alta y lo saca de cuarentena.
+Límites: 2000 conexiones (200 por IP), 60 s de inactividad, cierre a los 5 errores seguidos o sin IMEI
+en 10 s, tramas ≤4096 bytes. UDP: ACK solo con IMEI conocido y nunca más grande que la entrada.
+
+DSL (vocabulario cerrado, sin eval ni regex; ejemplos en `test/golden/defs/`):
+- `framing`: `{type:"delimiter", start, end}` o `{type:"length", start, len_at, len_type, len_add, end?}` (bytes en hex).
+- `encoding`: `binary` (campos `{at, type, len?}`, `at` negativo = desde el final) o `ascii` (`split` y campos `{idx}`; `idx` lista = concatenar).
+- Tipos: `u1 s1 u2be u2le s2be s2le u4be u4le s4be s4le`, `bcd` (`digits` = últimos N), `str`, `hex` (en ascii: texto hex → número).
+- `ops`: `mul`, `add`, `bit`, `mask`, `enum` (`_` = default), `nmea`, `datetime` (`"DDMMYYhhmmss"`, `hex:true`), `neg_if:{field, eq}`.
+- `match` + `messages[].when`; `checksum` solo `crc16_x25`; `ack` plantilla `{hex|ascii:[literal, {field,type?}, {crc16_x25:desde}]}`;
+  `session.set_identifier`; `emit` `position|event|status` (campos `_x` no se emiten; los no canónicos van a `attributes`/`payload`).
+
+```bash
+npm test                                                  # unit + dorados + propiedades + integración (sockets reales)
+npm run sim -- tcp 127.0.0.1 5001 test/golden/gt06.json   # manda los dorados a un colector corriendo
+```
+Los dorados H02/GT06 son **sintéticos** (armados desde la documentación pública), no capturas de equipos reales.
