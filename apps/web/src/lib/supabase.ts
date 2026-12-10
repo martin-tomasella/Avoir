@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, navigatorLock } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
@@ -12,8 +12,24 @@ if (!url || !key) {
 /** Se lee antes de crear el cliente, que consume el hash del link: invitación o recuperación → definir contraseña. */
 export const AUTH_LINK = /[#&]type=(invite|recovery)\b/.test(location.hash);
 
+/**
+ * Lock de la sesión entre pestañas con espera máxima. Sin esto, una pestaña congelada por
+ * Chrome (en segundo plano días) retiene el lock y las demás quedan para siempre en
+ * "Cargando..." al renovar el token vencido. Pasados 5 s se sigue sin el lock: la pestaña
+ * congelada no corre, así que no compite por la renovación.
+ */
+const LOCK_WAIT_MS = 5000;
+export async function sessionLock<R>(name: string, timeout: number, fn: () => Promise<R>): Promise<R> {
+  try {
+    return await navigatorLock(name, timeout < 0 ? LOCK_WAIT_MS : timeout, fn);
+  } catch (e) {
+    if ((e as { isAcquireTimeout?: boolean }).isAcquireTimeout) return fn();
+    throw e;
+  }
+}
+
 export const supabase = createClient<Database>(url, key, {
-  auth: { persistSession: true, autoRefreshToken: true },
+  auth: { persistSession: true, autoRefreshToken: true, lock: sessionLock },
 });
 
 /** Override del estilo de mapa; vacío = OpenFreeMap (ver lib/map.ts). */
