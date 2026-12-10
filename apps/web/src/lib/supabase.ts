@@ -23,7 +23,9 @@ export async function sessionLock<R>(name: string, timeout: number, fn: () => Pr
   try {
     return await navigatorLock(name, timeout < 0 ? LOCK_WAIT_MS : timeout, fn);
   } catch (e) {
-    if ((e as { isAcquireTimeout?: boolean }).isAcquireTimeout) return fn();
+    // auth-js 2.65 rechaza con un AbortError del navegador al vencer la espera (no con isAcquireTimeout).
+    const err = e as { isAcquireTimeout?: boolean; name?: string };
+    if (err.isAcquireTimeout || err.name === "AbortError") return fn();
     throw e;
   }
 }
