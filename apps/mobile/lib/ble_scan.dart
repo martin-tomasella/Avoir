@@ -39,7 +39,7 @@ class BleScanner {
       await _call('app_ble_report', {
         'p_rows': [
           for (final e in seen.entries)
-            {'uid': e.key, 'rssi': e.value, 'ts': ts, if (lat != null) 'lat': lat, if (lon != null) 'lon': lon},
+            {'uid': e.key, 'rssi': e.value, 'ts': ts, 'lat': ?lat, 'lon': ?lon},
         ],
       });
     } on Exception {

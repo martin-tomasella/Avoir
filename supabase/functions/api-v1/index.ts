@@ -25,7 +25,11 @@ const OPENAPI = {
   security: [{ bearer: [] }],
   paths: {
     "/v1/assets": { get: { summary: "Personas y activos" } },
-    "/v1/positions/last": { get: { summary: "Última posición de cada activo" } },
+    "/v1/positions/last": { get: { summary: "Última posición de cada activo (con atributos del equipo)" } },
+    "/v1/positions": { get: { summary: "Historial de un activo (máx. 7 días, 5000 puntos)", parameters: [
+      { name: "asset", in: "query", required: true, schema: { type: "string", format: "uuid" } },
+      { name: "from", in: "query", schema: { type: "string", format: "date-time" } }, { name: "to", in: "query", schema: { type: "string", format: "date-time" } }] } },
+    "/v1/events": { get: { summary: "Eventos de los equipos desde una fecha (default 24 h, máx. 1000)", parameters: [{ name: "since", in: "query", schema: { type: "string", format: "date-time" } }] } },
     "/v1/visits": { get: { summary: "Visitas de un día", parameters: [{ name: "day", in: "query", schema: { type: "string", format: "date" } }] } },
     "/v1/tasks": { get: { summary: "Tareas (últimas 500)", parameters: [{ name: "status", in: "query", schema: { type: "string", enum: TASK_STATUS } }] } },
     "/v1/alarms": { get: { summary: "Alarmas desde una fecha (default 24 h)", parameters: [{ name: "since", in: "query", schema: { type: "string", format: "date-time" } }] } },
@@ -56,6 +60,18 @@ Deno.serve(async (req) => {
   switch (path) {
     case "/v1/assets": r = await db.rpc("api_assets", { p_company: c }); break;
     case "/v1/positions/last": r = await db.rpc("api_positions_last", { p_company: c }); break;
+    case "/v1/positions": {
+      const asset = q.get("asset") ?? "";
+      const to = q.get("to") ? since(q.get("to")) : new Date().toISOString();
+      const from = since(q.get("from"));
+      if (!/^[0-9a-f-]{36}$/i.test(asset) || !from || !to) return json({ error: "bad_request", message: "asset=uuid, from/to ISO 8601" }, 400);
+      r = await db.rpc("api_positions_history", { p_company: c, p_asset: asset, p_from: from, p_to: to }); break;
+    }
+    case "/v1/events": {
+      const s = since(q.get("since"));
+      if (!s) return json({ error: "bad_request", message: "since=fecha ISO 8601" }, 400);
+      r = await db.rpc("api_events", { p_company: c, p_since: s }); break;
+    }
     case "/v1/visits": {
       const day = q.get("day") ?? new Date().toISOString().slice(0, 10);
       if (!DAY.test(day)) return json({ error: "bad_request", message: "day=AAAA-MM-DD" }, 400);
