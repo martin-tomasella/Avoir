@@ -1,0 +1,35 @@
+# NC-04 — OSRM propio (Argentina) para Avoir (route-optimize) y FlotaVisor (fv-route-plan).
+# En EasyPanel: servicio "Compose" con este archivo. El primer arranque baja el mapa de Geofabrik y lo procesa
+# (~20-30 min, ~6 GB de RAM pico); los siguientes arrancan en segundos porque /data queda en el volumen.
+# Después: en Supabase, secreto OSRM_URL=https://<dominio-del-servicio> (Avoir) y lo mismo en FlotaVisor.
+services:
+  osrm-prep:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    volumes: [osrm-data:/data]
+    environment:
+      MAP_URL: ${MAP_URL:-https://download.geofabrik.de/south-america/argentina-latest.osm.pbf}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        [ -f /data/map.osrm.mldgr ] && { echo "mapa listo"; exit 0; }
+        apt-get -qq update >/dev/null 2>&1 && apt-get -qq install -y wget >/dev/null 2>&1 || true
+        wget -q -O /data/map.osm.pbf "$$MAP_URL"
+        osrm-extract -p /opt/car.lua /data/map.osm.pbf
+        osrm-partition /data/map.osrm
+        osrm-customize /data/map.osrm
+        rm -f /data/map.osm.pbf
+    restart: "no"
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    depends_on:
+      osrm-prep: { condition: service_completed_successfully }
+    volumes: [osrm-data:/data]
+    command: osrm-routed --algorithm mld --max-trip-size 200 --max-table-size 500 /data/map.osrm
+    ports: ["5000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs 'http://localhost:5000/route/v1/driving/-58.38,-34.60;-58.40,-34.61' >/dev/null || exit 1"]
+      interval: 60s
+volumes:
+  osrm-data:
