@@ -23,7 +23,7 @@ dependencies:
   sensors_plus: ^6.1.1
   flutter_blue_plus: ^1.35.5
   mobile_scanner: ^6.0.10
-  nfc_manager: 3.5.0
+  nfc_manager: ^4.1.1
 
 dev_dependencies:
   flutter_test:

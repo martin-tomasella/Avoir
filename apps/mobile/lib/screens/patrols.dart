@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nfc_manager/nfc_manager.dart';
+import 'package:nfc_manager/nfc_manager_android.dart';
 
 import '../bridge.dart';
 import '../field.dart';
@@ -118,13 +119,13 @@ class _PatrolRunPageState extends State<PatrolRunPage> {
   Future<String?> _scanQr() => Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const _QrPage()));
 
   Future<String?> _readNfc() async {
-    if (!await NfcManager.instance.isAvailable()) {
+    if (await NfcManager.instance.checkAvailability() != NfcAvailability.enabled) {
       if (mounted) setState(() => _msg = 'Este teléfono no tiene NFC o está apagado');
       return null;
     }
     if (mounted) setState(() => _msg = 'Acercá el teléfono al tag…');
     String? out;
-    await NfcManager.instance.startSession(onDiscovered: (tag) async {
+    await NfcManager.instance.startSession(pollingOptions: NfcPollingOption.values.toSet(), onDiscovered: (tag) async {
       out = nfcCode(tag);
       await NfcManager.instance.stopSession();
     });
@@ -179,19 +180,23 @@ class _PatrolRunPageState extends State<PatrolRunPage> {
 
 /// Código del tag NFC: el texto NDEF ("avoir:cp:…") si lo tiene; si no, el UID del chip en hexa.
 String? nfcCode(NfcTag tag) {
-  final ndef = Ndef.from(tag);
-  for (final r in ndef?.cachedMessage?.records ?? const <NdefRecord>[]) {
-    if (r.typeNameFormat == NdefTypeNameFormat.nfcWellknown && r.type.length == 1 && r.type.first == 0x54 && r.payload.isNotEmpty) {
-      final lang = r.payload.first & 0x3f;
-      return utf8.decode(r.payload.sublist(1 + lang));
-    }
+  final ndef = NdefAndroid.from(tag);
+  for (final r in ndef?.cachedNdefMessage?.records ?? const <NdefRecord>[]) {
+    final t = textRecord(r.typeNameFormat == TypeNameFormat.wellKnown, r.type, r.payload);
+    if (t != null) return t;
   }
-  for (final v in tag.data.values) {
-    final id = v is Map ? v['identifier'] : null;
-    if (id is List) return id.map((b) => (b as int).toRadixString(16).padLeft(2, '0')).join().toUpperCase();
-  }
-  return null;
+  final id = NfcTagAndroid.from(tag)?.id;
+  return id == null || id.isEmpty ? null : hexId(id);
 }
+
+/// Texto de un registro NDEF "T" (byte de estado con el largo del idioma, idioma, texto).
+String? textRecord(bool wellKnown, List<int> type, List<int> payload) {
+  if (!wellKnown || type.length != 1 || type.first != 0x54 || payload.isEmpty) return null;
+  final lang = payload.first & 0x3f;
+  return payload.length > 1 + lang ? utf8.decode(payload.sublist(1 + lang)) : null;
+}
+
+String hexId(List<int> id) => id.map((b) => b.toRadixString(16).padLeft(2, '0')).join().toUpperCase();
 
 class _QrPage extends StatelessWidget {
   const _QrPage();
