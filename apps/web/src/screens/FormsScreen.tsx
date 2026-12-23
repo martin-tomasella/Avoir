@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Plus, Lock, ArrowUp, ArrowDown, Trash2, Download, Inbox, Eye } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { href } from "../lib/route";
 import { assetName } from "../lib/data";
 import { canConfig, errText, useMe } from "../lib/me";
 import { FIELD_TYPES, MAX_FIELDS, TYPE_LABEL, cleanSchema, fmtVal, readSchema, slugKey, validateSchema, type FieldType, type FormField } from "../lib/forms";
@@ -251,7 +252,7 @@ function Submissions({ tpl }: { tpl: Tpl }) {
       ) : (
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>Fecha</th><th>Activo</th>{keys.map((k) => <th key={k}>{label(k)}</th>)}<th>Ubicación</th></tr></thead>
+            <thead><tr><th>Fecha</th><th>Activo</th>{keys.map((k) => <th key={k}>{label(k)}</th>)}<th>Ubicación</th><th>Comprobante</th></tr></thead>
             <tbody>
               {(rows ?? []).map((r) => {
                 const p = parsePoint(r.geom);
@@ -261,6 +262,7 @@ function Submissions({ tpl }: { tpl: Tpl }) {
                     <td>{assetName(r.asset)}</td>
                     {keys.map((k) => <td key={k}>{fmtVal(r.data?.[k])}</td>)}
                     <td>{p ? <a href={osmUrl(p)} target="_blank" rel="noreferrer" className="num">{p.lat.toFixed(5)}, {p.lon.toFixed(5)}</a> : <span className="muted">—</span>}</td>
+                    <td><a href={href("comprobante", { id: r.id })}>Ver</a></td>
                   </tr>
                 );
               })}

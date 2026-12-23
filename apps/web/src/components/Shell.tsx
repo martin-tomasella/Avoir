@@ -3,7 +3,8 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Map as MapIcon, Siren, Route as RouteIcon, ListChecks, ClipboardList, Truck, Hexagon, MapPin,
   CalendarClock, Users, Activity, LogOut, Sun, Moon, PanelLeftClose, PanelLeftOpen, Menu, type LucideIcon,
-  Tags, UserCheck, MessageSquare, Building2, CalendarCheck, Package, ShoppingCart, TrendingUp, BarChart3,
+  Tags, UserCheck, MessageSquare, Building2, CalendarCheck, Package, ShoppingCart, TrendingUp, BarChart3, Plug,
+  ShieldAlert, Footprints, Navigation, CalendarClock as CalendarRepeat, Bluetooth, Palette,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { FleetProvider, useFleet } from "../lib/fleet";
@@ -32,13 +33,24 @@ const OrdersScreen = lazy(() => import("../screens/OrdersScreen"));
 const OpportunitiesScreen = lazy(() => import("../screens/OpportunitiesScreen"));
 const ReportsScreen = lazy(() => import("../screens/ReportsScreen"));
 const TaskTypesScreen = lazy(() => import("../screens/TaskTypesScreen"));
+const IntegrationsScreen = lazy(() => import("../screens/IntegrationsScreen"));
+const LoneWorkerScreen = lazy(() => import("../screens/LoneWorkerScreen"));
+const PatrolsScreen = lazy(() => import("../screens/PatrolsScreen"));
+const RoutesScreen = lazy(() => import("../screens/RoutesScreen"));
+const ReportSchedulesScreen = lazy(() => import("../screens/ReportSchedulesScreen"));
+const BleScreen = lazy(() => import("../screens/BleScreen"));
+const BrandingScreen = lazy(() => import("../screens/BrandingScreen"));
+const ReceiptScreen = lazy(() => import("../screens/ReceiptScreen"));
 
 type Item = { k: string; label: string; icon: LucideIcon };
+type Brand = { name?: string; logo_url?: string; accent?: string };
 const NAV: { grp: string; items: Item[] }[] = [
   { grp: "Operación", items: [
     { k: "mapa", label: "Mapa en vivo", icon: MapIcon },
     { k: "alarmas", label: "Alarmas", icon: Siren },
     { k: "recorridos", label: "Recorridos", icon: RouteIcon },
+    { k: "hombre-solo", label: "Hombre solo", icon: ShieldAlert },
+    { k: "rondas", label: "Rondas", icon: Footprints },
   ]},
   { grp: "Campo", items: [
     { k: "tareas", label: "Tareas", icon: ListChecks },
@@ -49,12 +61,14 @@ const NAV: { grp: string; items: Item[] }[] = [
   { grp: "Comercial", items: [
     { k: "clientes", label: "Clientes", icon: Building2 },
     { k: "visitas", label: "Visitas", icon: CalendarCheck },
+    { k: "ruteo", label: "Ruteo de visitas", icon: Navigation },
     { k: "productos", label: "Productos", icon: Package },
     { k: "pedidos", label: "Pedidos", icon: ShoppingCart },
     { k: "oportunidades", label: "Oportunidades", icon: TrendingUp },
   ]},
   { grp: "Análisis", items: [
     { k: "reportes", label: "Reportes", icon: BarChart3 },
+    { k: "reportes-programados", label: "Reportes programados", icon: CalendarRepeat },
   ]},
   { grp: "Configuración", items: [
     { k: "activos", label: "Activos", icon: Truck },
@@ -63,6 +77,9 @@ const NAV: { grp: string; items: Item[] }[] = [
     { k: "tipos", label: "Tipos de tarea", icon: Tags },
     { k: "jornadas", label: "Jornadas", icon: CalendarClock },
     { k: "usuarios", label: "Usuarios", icon: Users },
+    { k: "integraciones", label: "Integraciones", icon: Plug },
+    { k: "beacons", label: "Activos con beacon", icon: Bluetooth },
+    { k: "marca", label: "Marca", icon: Palette },
   ]},
   { grp: "Sistema", items: [
     { k: "diagnostico", label: "Diagnóstico", icon: Activity },
@@ -85,15 +102,18 @@ function Frame({ session }: { session: Session }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("avoir.nav") === "min");
   const [drawer, setDrawer] = useState(false);
   const [company, setCompany] = useState("");
+  const [brand, setBrand] = useState<Brand>({});
   const item = ITEMS.find((i) => i.k === route.screen) ?? ITEMS[0];
 
   useEffect(() => {
-    supabase.from("company").select("name").limit(1).maybeSingle().then(({ data }) => {
+    supabase.from("company").select("name,settings").limit(1).maybeSingle().then(({ data }) => {
       if (data?.name) setCompany(data.name);
+      const b = (data?.settings as { branding?: Brand } | null)?.branding;
+      if (b) { setBrand(b); if (b.accent) document.documentElement.style.setProperty("--accent", b.accent); }
     });
   }, []);
   useEffect(() => setDrawer(false), [route.screen]);
-  useEffect(() => { document.title = `${item.label} · Avoir`; }, [item]);
+  useEffect(() => { document.title = `${item.label} · ${brand.name || "Avoir"}`; }, [item, brand]);
 
   function toggle() {
     localStorage.setItem("avoir.nav", collapsed ? "full" : "min");
@@ -105,8 +125,8 @@ function Frame({ session }: { session: Session }) {
       <a className="skip" href="#main">Ir al contenido</a>
       <aside className="side" aria-label="Navegación principal">
         <div className="brand">
-          <Logo />
-          <b>Avoir</b>
+          {brand.logo_url ? <img src={brand.logo_url} alt="" width={26} height={26} style={{ borderRadius: 6, objectFit: "contain" }} /> : <Logo />}
+          <b>{brand.name || "Avoir"}</b>
           <button className="icon-btn collapse" onClick={toggle} aria-label={collapsed ? "Expandir menú" : "Contraer menú"} title={collapsed ? "Expandir menú" : "Contraer menú"}>
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </button>
@@ -130,7 +150,8 @@ function Frame({ session }: { session: Session }) {
       <TopBar session={session} company={company} onMenu={() => setDrawer(true)} />
       <main id="main" className="main" tabIndex={-1}>
         <Suspense fallback={<div className="loading" role="status">Cargando…</div>}>
-          {item.k === "mapa" ? <MapScreen params={route.params} />
+          {route.screen === "comprobante" ? <ReceiptScreen params={route.params} />
+            : item.k === "mapa" ? <MapScreen params={route.params} />
             : item.k === "alarmas" ? <AlarmsScreen />
             : item.k === "recorridos" ? <TracksScreen params={route.params} />
             : item.k === "diagnostico" ? <DiagnosticsScreen />
@@ -149,6 +170,13 @@ function Frame({ session }: { session: Session }) {
             : item.k === "oportunidades" ? <OpportunitiesScreen />
             : item.k === "reportes" ? <ReportsScreen />
             : item.k === "tipos" ? <TaskTypesScreen />
+            : item.k === "integraciones" ? <IntegrationsScreen />
+            : item.k === "hombre-solo" ? <LoneWorkerScreen />
+            : item.k === "rondas" ? <PatrolsScreen />
+            : item.k === "ruteo" ? <RoutesScreen />
+            : item.k === "reportes-programados" ? <ReportSchedulesScreen />
+            : item.k === "beacons" ? <BleScreen />
+            : item.k === "marca" ? <BrandingScreen />
             : <AssetsScreen />}
         </Suspense>
       </main>

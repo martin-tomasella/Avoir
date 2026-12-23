@@ -101,6 +101,12 @@ export const ALARM_LABEL: Record<string, string> = {
   panic: "Pánico",
   overspeed: "Exceso de velocidad",
   geozone: "Geozona",
+  lone_worker_timeout: "Hombre solo sin respuesta",
+  fall_detected: "Posible caída",
+  silent_panic: "Pánico silencioso",
+  patrol_incomplete: "Ronda incompleta",
+  patrol_not_started: "Ronda no iniciada",
+  asset_not_seen: "Activo no visto",
 };
 
 export const EVENT_LABEL: Record<string, string> = {

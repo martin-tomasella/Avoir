@@ -105,6 +105,57 @@ export type Database = {
           },
         ]
       }
+      api_key: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          key_hash: string
+          last_used_at: string | null
+          name: string
+          prefix: string
+          revoked_at: string | null
+          window_count: number
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key_hash: string
+          last_used_at?: string | null
+          name: string
+          prefix: string
+          revoked_at?: string | null
+          window_count?: number
+          window_start?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key_hash?: string
+          last_used_at?: string | null
+          name?: string
+          prefix?: string
+          revoked_at?: string | null
+          window_count?: number
+          window_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_key_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_user: {
         Row: {
           active: boolean
@@ -237,6 +288,128 @@ export type Database = {
           },
         ]
       }
+      ble_sighting: {
+        Row: {
+          company_id: string
+          geom: unknown
+          id: number
+          rssi: number | null
+          seen_by: string | null
+          tag_id: string
+          ts: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          geom?: unknown
+          id?: never
+          rssi?: number | null
+          seen_by?: string | null
+          tag_id: string
+          ts: string
+        }
+        Update: {
+          company_id?: string
+          geom?: unknown
+          id?: never
+          rssi?: number | null
+          seen_by?: string | null
+          tag_id?: string
+          ts?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ble_sighting_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ble_sighting_seen_by_fkey"
+            columns: ["seen_by"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ble_sighting_seen_by_fkey"
+            columns: ["seen_by"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "ble_sighting_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "ble_tag"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ble_tag: {
+        Row: {
+          alert_after_days: number
+          company_id: string
+          created_at: string
+          critical: boolean
+          id: string
+          last_geom: unknown
+          last_seen_at: string | null
+          last_seen_by: string | null
+          name: string
+          uid: string
+        }
+        ComputedFields: never
+        Insert: {
+          alert_after_days?: number
+          company_id: string
+          created_at?: string
+          critical?: boolean
+          id?: string
+          last_geom?: unknown
+          last_seen_at?: string | null
+          last_seen_by?: string | null
+          name: string
+          uid: string
+        }
+        Update: {
+          alert_after_days?: number
+          company_id?: string
+          created_at?: string
+          critical?: boolean
+          id?: string
+          last_geom?: unknown
+          last_seen_at?: string | null
+          last_seen_by?: string | null
+          name?: string
+          uid?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ble_tag_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ble_tag_last_seen_by_fkey"
+            columns: ["last_seen_by"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ble_tag_last_seen_by_fkey"
+            columns: ["last_seen_by"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+        ]
+      }
       client: {
         Row: {
           active: boolean
@@ -348,6 +521,7 @@ export type Database = {
           meta: NonNullable<Json>
           name: string
           radius_m: number
+          tag_uid: string | null
           type: string | null
         }
         ComputedFields: never
@@ -359,6 +533,7 @@ export type Database = {
           meta?: NonNullable<Json>
           name: string
           radius_m?: number
+          tag_uid?: string | null
           type?: string | null
         }
         Update: {
@@ -369,6 +544,7 @@ export type Database = {
           meta?: NonNullable<Json>
           name?: string
           radius_m?: number
+          tag_uid?: string | null
           type?: string | null
         }
         Relationships: [
@@ -593,6 +769,7 @@ export type Database = {
           data: NonNullable<Json>
           files: NonNullable<Json>
           geom: unknown
+          hash: string | null
           id: string
           task_id: string | null
           template_id: string
@@ -607,6 +784,7 @@ export type Database = {
           data?: NonNullable<Json>
           files?: NonNullable<Json>
           geom?: unknown
+          hash?: string | null
           id?: string
           task_id?: string | null
           template_id: string
@@ -620,6 +798,7 @@ export type Database = {
           data?: NonNullable<Json>
           files?: NonNullable<Json>
           geom?: unknown
+          hash?: string | null
           id?: string
           task_id?: string | null
           template_id?: string
@@ -813,6 +992,125 @@ export type Database = {
         }
         Relationships: []
       }
+      lone_worker_policy: {
+        Row: {
+          active: boolean
+          asset_id: string | null
+          company_id: string
+          created_at: string
+          days: number[]
+          end_time: string
+          fall_detection: boolean
+          fall_sensitivity: string
+          group_id: string | null
+          id: string
+          interval_min: number
+          name: string
+          start_time: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          asset_id?: string | null
+          company_id: string
+          created_at?: string
+          days?: number[]
+          end_time?: string
+          fall_detection?: boolean
+          fall_sensitivity?: string
+          group_id?: string | null
+          id?: string
+          interval_min?: number
+          name: string
+          start_time?: string
+        }
+        Update: {
+          active?: boolean
+          asset_id?: string | null
+          company_id?: string
+          created_at?: string
+          days?: number[]
+          end_time?: string
+          fall_detection?: boolean
+          fall_sensitivity?: string
+          group_id?: string | null
+          id?: string
+          interval_min?: number
+          name?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lone_worker_policy_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lone_worker_policy_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "lone_worker_policy_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lone_worker_policy_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "group"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lone_worker_state: {
+        Row: {
+          asset_id: string
+          company_id: string
+          last_checkin_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          company_id: string
+          last_checkin_at: string
+        }
+        Update: {
+          asset_id?: string
+          company_id?: string
+          last_checkin_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lone_worker_state_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: true
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lone_worker_state_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: true
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "lone_worker_state_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       message: {
         Row: {
           asset_id: string | null
@@ -938,6 +1236,206 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patrol: {
+        Row: {
+          active: boolean
+          asset_id: string | null
+          company_id: string
+          created_at: string
+          days: number[]
+          end_time: string
+          frequency_min: number
+          group_id: string | null
+          id: string
+          name: string
+          points: string[]
+          start_time: string
+          tolerance_min: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          asset_id?: string | null
+          company_id: string
+          created_at?: string
+          days?: number[]
+          end_time?: string
+          frequency_min?: number
+          group_id?: string | null
+          id?: string
+          name: string
+          points: string[]
+          start_time?: string
+          tolerance_min?: number
+        }
+        Update: {
+          active?: boolean
+          asset_id?: string | null
+          company_id?: string
+          created_at?: string
+          days?: number[]
+          end_time?: string
+          frequency_min?: number
+          group_id?: string | null
+          id?: string
+          name?: string
+          points?: string[]
+          start_time?: string
+          tolerance_min?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patrol_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patrol_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "patrol_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patrol_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "group"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patrol_check: {
+        Row: {
+          company_id: string
+          control_point_id: string
+          distance_m: number | null
+          geom: unknown
+          id: number
+          method: string
+          note: string | null
+          photo: string | null
+          run_id: string
+          ts: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          control_point_id: string
+          distance_m?: number | null
+          geom?: unknown
+          id?: never
+          method: string
+          note?: string | null
+          photo?: string | null
+          run_id: string
+          ts?: string
+        }
+        Update: {
+          company_id?: string
+          control_point_id?: string
+          distance_m?: number | null
+          geom?: unknown
+          id?: never
+          method?: string
+          note?: string | null
+          photo?: string | null
+          run_id?: string
+          ts?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patrol_check_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patrol_check_control_point_id_fkey"
+            columns: ["control_point_id"]
+            isOneToOne: false
+            referencedRelation: "control_point"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patrol_check_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "patrol_run"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patrol_run: {
+        Row: {
+          asset_id: string | null
+          company_id: string
+          finished_at: string | null
+          id: string
+          patrol_id: string
+          started_at: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id?: string | null
+          company_id: string
+          finished_at?: string | null
+          id?: string
+          patrol_id: string
+          started_at?: string
+          status?: string
+        }
+        Update: {
+          asset_id?: string | null
+          company_id?: string
+          finished_at?: string | null
+          id?: string
+          patrol_id?: string
+          started_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patrol_run_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patrol_run_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "patrol_run_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patrol_run_patrol_id_fkey"
+            columns: ["patrol_id"]
+            isOneToOne: false
+            referencedRelation: "patrol"
             referencedColumns: ["id"]
           },
         ]
@@ -1102,6 +1600,177 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "product_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      report_run: {
+        Row: {
+          company_id: string
+          created_at: string
+          error: string | null
+          file_path: string | null
+          id: string
+          kind: string
+          period_from: string
+          period_to: string
+          rows: number | null
+          schedule_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          error?: string | null
+          file_path?: string | null
+          id?: string
+          kind: string
+          period_from: string
+          period_to: string
+          rows?: number | null
+          schedule_id?: string | null
+          status?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          error?: string | null
+          file_path?: string | null
+          id?: string
+          kind?: string
+          period_from?: string
+          period_to?: string
+          rows?: number | null
+          schedule_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_run_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "report_run_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "report_schedule"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      report_schedule: {
+        Row: {
+          active: boolean
+          company_id: string
+          created_at: string
+          frequency: string
+          hour: number
+          id: string
+          kind: string
+          last_run_at: string | null
+          monthday: number
+          name: string
+          recipients: string[]
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          company_id: string
+          created_at?: string
+          frequency: string
+          hour?: number
+          id?: string
+          kind: string
+          last_run_at?: string | null
+          monthday?: number
+          name: string
+          recipients: string[]
+          weekday?: number
+        }
+        Update: {
+          active?: boolean
+          company_id?: string
+          created_at?: string
+          frequency?: string
+          hour?: number
+          id?: string
+          kind?: string
+          last_run_at?: string | null
+          monthday?: number
+          name?: string
+          recipients?: string[]
+          weekday?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_schedule_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      route_plan: {
+        Row: {
+          asset_id: string
+          company_id: string
+          created_at: string
+          day: string
+          id: string
+          km: number | null
+          minutes: number | null
+          polyline: string | null
+          published_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          asset_id: string
+          company_id: string
+          created_at?: string
+          day: string
+          id?: string
+          km?: number | null
+          minutes?: number | null
+          polyline?: string | null
+          published_at?: string | null
+        }
+        Update: {
+          asset_id?: string
+          company_id?: string
+          created_at?: string
+          day?: string
+          id?: string
+          km?: number | null
+          minutes?: number | null
+          polyline?: string | null
+          published_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "route_plan_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "route_plan_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "asset_live"
+            referencedColumns: ["asset_id"]
+          },
+          {
+            foreignKeyName: "route_plan_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "company"
@@ -1281,6 +1950,52 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "app_user"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      share_link: {
+        Row: {
+          company_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          token: string
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          token?: string
+          visit_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          token?: string
+          visit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "share_link_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "share_link_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "visit"
             referencedColumns: ["id"]
           },
         ]
@@ -1502,8 +2217,11 @@ export type Database = {
           client_id: string | null
           company_id: string
           created_at: string
+          eta: string | null
           id: string
           notes: string | null
+          route_order: number | null
+          route_plan_id: string | null
           scheduled_at: string
           status: string
         }
@@ -1515,8 +2233,11 @@ export type Database = {
           client_id?: string | null
           company_id: string
           created_at?: string
+          eta?: string | null
           id?: string
           notes?: string | null
+          route_order?: number | null
+          route_plan_id?: string | null
           scheduled_at: string
           status?: string
         }
@@ -1527,8 +2248,11 @@ export type Database = {
           client_id?: string | null
           company_id?: string
           created_at?: string
+          eta?: string | null
           id?: string
           notes?: string | null
+          route_order?: number | null
+          route_plan_id?: string | null
           scheduled_at?: string
           status?: string
         }
@@ -1556,6 +2280,113 @@ export type Database = {
           },
           {
             foreignKeyName: "visit_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visit_route_plan_id_fkey"
+            columns: ["route_plan_id"]
+            isOneToOne: false
+            referencedRelation: "route_plan"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      webhook_delivery: {
+        Row: {
+          attempt: number
+          company_id: string
+          created_at: string
+          event: string
+          id: number
+          next_attempt_at: string
+          payload: NonNullable<Json>
+          response_body: string | null
+          response_code: number | null
+          sent_at: string | null
+          status: string
+          subscription_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt?: number
+          company_id: string
+          created_at?: string
+          event: string
+          id?: never
+          next_attempt_at?: string
+          payload: NonNullable<Json>
+          response_body?: string | null
+          response_code?: number | null
+          sent_at?: string | null
+          status?: string
+          subscription_id: string
+        }
+        Update: {
+          attempt?: number
+          company_id?: string
+          created_at?: string
+          event?: string
+          id?: never
+          next_attempt_at?: string
+          payload?: NonNullable<Json>
+          response_body?: string | null
+          response_code?: number | null
+          sent_at?: string | null
+          status?: string
+          subscription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "webhook_delivery_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "webhook_delivery_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "webhook_subscription"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      webhook_subscription: {
+        Row: {
+          active: boolean
+          company_id: string
+          created_at: string
+          events: string[]
+          id: string
+          secret: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          company_id: string
+          created_at?: string
+          events: string[]
+          id?: string
+          secret?: string
+          url: string
+        }
+        Update: {
+          active?: boolean
+          company_id?: string
+          created_at?: string
+          events?: string[]
+          id?: string
+          secret?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "webhook_subscription_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "company"
@@ -1813,12 +2644,62 @@ export type Database = {
             }
             Returns: string
           }
+      api_alarms: {
+        Args: { p_company: string; p_since: string }
+        Returns: Json
+      }
+      api_assets: { Args: { p_company: string }; Returns: Json }
+      api_auth: { Args: { p_key_hash: string }; Returns: Json }
+      api_form_submissions: {
+        Args: { p_company: string; p_since: string }
+        Returns: Json
+      }
+      api_key_create: { Args: { p_name: string }; Returns: Json }
+      api_key_revoke: { Args: { p_id: string }; Returns: undefined }
+      api_positions_last: { Args: { p_company: string }; Returns: Json }
+      api_tasks: {
+        Args: { p_company: string; p_status: string }
+        Returns: Json
+      }
+      api_visits: { Args: { p_company: string; p_day: string }; Returns: Json }
+      app_ble_report: { Args: { p_rows: Json }; Returns: number }
+      app_ble_tags: { Args: Record<PropertyKey, never>; Returns: Json }
       app_forms: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_lone_worker: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_lone_worker_alarm: {
+        Args: {
+          p_detail?: string
+          p_kind: string
+          p_lat?: number
+          p_lon?: number
+        }
+        Returns: undefined
+      }
+      app_lone_worker_checkin: {
+        Args: { p_lat?: number; p_lon?: number }
+        Returns: Json
+      }
       app_messages: { Args: Record<PropertyKey, never>; Returns: Json }
       app_messages_read: { Args: { p_upto: number }; Returns: Json }
       app_my_schedule: { Args: Record<PropertyKey, never>; Returns: Json }
       app_my_tasks: { Args: Record<PropertyKey, never>; Returns: Json }
       app_my_visits: { Args: Record<PropertyKey, never>; Returns: Json }
+      app_patrol_check: {
+        Args: {
+          p_lat: number
+          p_lon: number
+          p_method: string
+          p_note?: string
+          p_photo?: string
+          p_point: string
+          p_run: string
+          p_tag: string
+        }
+        Returns: Json
+      }
+      app_patrol_finish: { Args: { p_run: string }; Returns: Json }
+      app_patrol_start: { Args: { p_patrol: string }; Returns: string }
+      app_patrols: { Args: Record<PropertyKey, never>; Returns: Json }
       app_send_message: { Args: { p_body: string }; Returns: Json }
       app_submit_form: {
         Args: {
@@ -1854,6 +2735,7 @@ export type Database = {
           ts: string
         }[]
       }
+      company_branding_set: { Args: { p_branding: Json }; Returns: undefined }
       control_points_geojson: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -1902,6 +2784,21 @@ export type Database = {
         Returns: string
       }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      flota_resumen: {
+        Args: { p_desde: string; p_hasta: string }
+        Returns: {
+          activo: string
+          alarmas_abiertas: number
+          asset_id: string
+          eventos: Json
+          km: number
+          posiciones: number
+          ultimo_reporte: string
+          vel_max: number
+          vel_prom_en_mov: number
+        }[]
+      }
+      form_receipt: { Args: { p_id: string }; Returns: Json }
       geometry: { Args: { "": string }; Returns: unknown }
       geometry_above: {
         Args: { geom1: unknown; geom2: unknown }
@@ -2008,6 +2905,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      patrol_compliance: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
+      }
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
         | { Args: { use_typmod?: boolean }; Returns: string }
@@ -2090,7 +2991,37 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      public_branding: { Args: { p_host: string }; Returns: Json }
+      public_tracking: { Args: { p_token: string }; Returns: Json }
       register_app_device: { Args: { p_install: string }; Returns: string }
+      report_due: { Args: Record<PropertyKey, never>; Returns: Json }
+      report_rows: {
+        Args: {
+          p_company: string
+          p_from: string
+          p_kind: string
+          p_to: string
+        }
+        Returns: Json
+      }
+      report_run_now: { Args: { p_schedule: string }; Returns: undefined }
+      route_candidates: {
+        Args: { p_asset: string; p_day: string }
+        Returns: Json
+      }
+      route_plan_save: {
+        Args: {
+          p_asset: string
+          p_day: string
+          p_etas: string[]
+          p_km: number
+          p_minutes: number
+          p_polyline: string
+          p_publish: boolean
+          p_visits: string[]
+        }
+        Returns: string
+      }
       st_3dclosestpoint: {
         Args: { geom1: unknown; geom2: unknown }
         Returns: unknown
@@ -2683,6 +3614,17 @@ export type Database = {
         }
         Returns: string
       }
+      visit_share_create: { Args: { p_visit: string }; Returns: string }
+      webhook_create: {
+        Args: { p_events: string[]; p_url: string }
+        Returns: Json
+      }
+      webhook_mark: {
+        Args: { p_body: string; p_code: number; p_id: number; p_ok: boolean }
+        Returns: undefined
+      }
+      webhook_retry: { Args: { p_delivery: number }; Returns: undefined }
+      webhook_take_due: { Args: { p_limit?: number }; Returns: Json }
     }
     Enums: {
       alarm_status: "attention" | "active" | "closed"
@@ -2831,3 +3773,4 @@ export const Constants = {
     },
   },
 } as const
+
