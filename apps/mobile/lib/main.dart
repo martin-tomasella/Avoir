@@ -10,6 +10,7 @@ import 'screens/forms.dart';
 import 'screens/home.dart';
 import 'screens/messages.dart';
 import 'screens/more.dart';
+import 'screens/safety.dart';
 import 'screens/tasks.dart';
 import 'service.dart';
 import 'supa.dart';
@@ -96,7 +97,7 @@ class _ShellState extends State<Shell> {
     return Scaffold(
       // Operación tiene su propio encabezado de "consola".
       appBar: _tab == 0 ? null : AppBar(title: Text(_titles[_tab].toUpperCase())),
-      body: SafeArea(top: _tab == 0, child: body),
+      body: Stack(children: [SafeArea(top: _tab == 0, child: body), const LonePrompt()]),
       bottomNavigationBar: ListenableBuilder(
         listenable: Listenable.merge([latestMessage, lastSeenMessage]),
         builder: (context, _) {
@@ -152,6 +153,9 @@ Future<bool> askPermissions(BuildContext context) async {
   if (!await FlutterForegroundTask.isIgnoringBatteryOptimizations) {
     await FlutterForegroundTask.requestIgnoreBatteryOptimization();
   }
+  // Beacons de herramientas y aviso de hombre solo con la app en segundo plano.
+  await [Permission.bluetoothScan, Permission.bluetoothConnect].request();
+  if (!await FlutterForegroundTask.canDrawOverlays) await FlutterForegroundTask.openSystemAlertWindowSettings();
   return true;
 }
 

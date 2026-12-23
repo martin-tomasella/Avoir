@@ -8,8 +8,10 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ble_scan.dart';
 import 'collector.dart';
 import 'config.dart';
+import 'lone_worker.dart';
 import 'schedule.dart';
 import 'sqlite_store.dart';
 import 'supa.dart';
@@ -55,6 +57,8 @@ class AvoirTask extends TaskHandler {
   late Outbox _outbox;
   late Tracker _tracker;
   late PanicSender _panic;
+  late LoneWorker _lone;
+  late BleScanner _ble;
 
   Session? _session;
   bool _authLost = false;
@@ -84,6 +88,12 @@ class AvoirTask extends TaskHandler {
     _tracker = Tracker(_outbox);
     _panic = PanicSender(_api, _outbox);
     _panic.state.addListener(_push);
+    _lone = LoneWorker(_call, (text) {
+      unawaited(FlutterForegroundTask.updateService(notificationText: text));
+      FlutterForegroundTask.launchApp();
+      _push();
+    });
+    _ble = BleScanner(_call);
     _outbox.pending.addListener(_push);
     _ready = true;
 
@@ -100,6 +110,16 @@ class AvoirTask extends TaskHandler {
     if (_session != null) {
       if (_ticks % 30 == 0) await _tracker.status(scheduleAssigned: _schedule.assigned); // 5 min
       if (_ticks % 360 == 0) await _refreshSchedule(); // 1 h
+      if (_ticks % 30 == 0) await _lone.refresh(); // 5 min
+      if (_ticks % 30 == 15 && _schedule.active(DateTime.now().toUtc())) {
+        unawaited(_ble.scan(lat: _tracker.lastPos?.latitude, lon: _tracker.lastPos?.longitude));
+      }
+      _lone
+        ..lat = _tracker.lastPos?.latitude
+        ..lon = _tracker.lastPos?.longitude;
+      final before = _lone.state;
+      await _lone.tick(DateTime.now().toUtc());
+      if (before != _lone.state) _push();
       if (_ticks % 3 == 0) await _flushForms(); // 30 s
       unawaited(_outbox.flush());
     }
@@ -217,6 +237,12 @@ class AvoirTask extends TaskHandler {
             : await _supa.rpc(c['fn'] as String, t, (c['args'] as Map?)?.cast<String, Object?>() ?? const {});
         FlutterForegroundTask.sendDataToMain(jsonEncode({'rpc_id': c['id'], 'result': r}));
         return;
+      case 'lone_ok':
+        await _lone.ok();
+        _notified = null; // vuelve el texto de seguimiento
+        await _evaluate();
+      case 'silent_panic':
+        await _lone.silentPanic();
       case 'panic':
         final p = await _tracker.bestPosition();
         await _panic.send(lat: p?.latitude, lon: p?.longitude);
@@ -228,6 +254,7 @@ class AvoirTask extends TaskHandler {
   Future<void> _online() async {
     _registerStatus = await _api.register();
     await _refreshSchedule();
+    await _lone.refresh();
     await _tracker.status(scheduleAssigned: _schedule.assigned);
     unawaited(_outbox.flush());
   }
@@ -266,6 +293,12 @@ class AvoirTask extends TaskHandler {
       unawaited(FlutterForegroundTask.updateService(notificationText: text));
     }
     _push();
+  }
+
+  /// RPC con la sesión del servicio (null sin sesión o sin red).
+  Future<Object?> _call(String fn, [Map<String, Object?> args = const {}]) async {
+    final t = await _token();
+    return t == null ? null : _supa.rpc(fn, t, args);
   }
 
   Future<String?> _token() async {
@@ -318,6 +351,7 @@ class AvoirTask extends TaskHandler {
       'register': _registerStatus,
       'install': _prefs.getString('install_id'),
       'panic': _panic.state.value.name,
+      'lone': _lone.snapshot(),
     }));
   }
 

@@ -7,6 +7,9 @@ import 'package:permission_handler/permission_handler.dart';
 import '../bridge.dart';
 import '../config.dart';
 import '../theme.dart';
+import 'patrols.dart';
+import 'safety.dart';
+import 'visits.dart';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
@@ -46,6 +49,33 @@ class MoreScreen extends StatelessWidget {
                   title: const Text('Solicitar ausencia'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => go(const AbsencePage()),
+                ),
+              ]),
+            ),
+            const Section('Campo'),
+            Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [
+                ListTile(
+                  leading: const Icon(Icons.storefront_rounded),
+                  title: const Text('Mis visitas'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => go(const VisitsPage()),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.route_rounded),
+                  title: const Text('Rondas'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => go(const PatrolsPage()),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.shield_outlined),
+                  title: const Text('Hombre solo'),
+                  subtitle: const Text('Control de seguridad y pánico silencioso', style: TextStyle(color: C.muted)),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => go(const SafetyPage()),
                 ),
               ]),
             ),
