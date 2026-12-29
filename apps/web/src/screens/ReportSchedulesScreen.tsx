@@ -6,11 +6,11 @@ import { PageHead } from "../components/ui";
 import { db, fmtDateTime } from "../components/Crud";
 
 type Sched = { id: string; name: string; kind: string; frequency: string; hour: number; weekday: number; monthday: number; recipients: string[]; active: boolean; last_run_at: string | null };
-type Run = { id: string; schedule_id: string | null; kind: string; period_from: string; period_to: string; rows: number | null; file_path: string | null; status: string; error: string | null; created_at: string };
-const KIND: [string, string][] = [["visits", "Visitas"], ["tasks", "Tareas"], ["alarms", "Alarmas"], ["forms", "Formularios"], ["patrols", "Rondas"], ["workday", "Jornadas"]];
+type Run = { id: string; schedule_id: string | null; kind: string; period_from: string; period_to: string; rows: number | null; file_path: string | null; file_pdf: string | null; file_xlsx: string | null; status: string; error: string | null; created_at: string };
+const KIND: [string, string][] = [["visits", "Visitas"], ["tasks", "Tareas"], ["alarms", "Alarmas"], ["forms", "Formularios"], ["patrols", "Rondas"], ["workday", "Jornadas"], ["km", "Kilómetros"]];
 const FREQ: [string, string][] = [["daily", "Diario"], ["weekly", "Semanal"], ["monthly", "Mensual"]];
 const DAYS = ["", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
-const STATUS: Record<string, string> = { pending: "Generando", generated: "Listo para descargar", sent: "Enviado por email", error: "Error" };
+const STATUS: Record<string, string> = { pending: "Generando", generated: "Listo para descargar", sent: "Enviado", error: "Error" };
 const label = (l: [string, string][], k: string) => l.find(([x]) => x === k)?.[1] ?? k;
 
 /** AV-07 — Reportes que se generan y mandan solos. */
@@ -31,7 +31,7 @@ export default function ReportSchedulesScreen() {
   async function create(e: FormEvent) {
     e.preventDefault();
     const recipients = f.recipients.split(/[\s,;]+/).filter(Boolean);
-    if (!recipients.length || recipients.some((r) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r))) return setErr("Revisá los emails (separados por coma).");
+    if (!recipients.length || recipients.some((r) => !/^([^\s@]+@[^\s@]+\.[^\s@]+|\+[1-9]\d{7,14})$/.test(r))) return setErr("Revisá los destinatarios: emails o WhatsApp con código de país (+549…), separados por coma.");
     const { error } = await db.from("report_schedule").insert({ ...f, recipients, company_id: me.company_id });
     if (error) return setErr(errText(error));
     setF({ ...f, name: "", recipients: "" }); setErr(null); load();
@@ -43,10 +43,10 @@ export default function ReportSchedulesScreen() {
   async function runNow(s: Sched) {
     const { error } = await supabase.rpc("report_run_now", { p_schedule: s.id });
     if (error) return setErr(errText(error));
-    setErr(null); alert("Listo: se genera en los próximos 15 minutos y aparece abajo.");
+    setErr(null); setTimeout(load, 5000);
   }
-  async function download(r: Run) {
-    const { data, error } = await supabase.storage.from("reports").createSignedUrl(r.file_path!, 300);
+  async function download(path: string) {
+    const { data, error } = await supabase.storage.from("reports").createSignedUrl(path, 300, { download: true });
     if (error) return setErr(error.message);
     location.href = data.signedUrl;
   }
@@ -54,7 +54,7 @@ export default function ReportSchedulesScreen() {
 
   return (
     <div className="page narrow">
-      <PageHead title="Reportes programados" sub="Elegí qué reporte, cada cuánto y a quién. Se genera solo (CSV que abre en Excel) y llega por email con un link de descarga válido por 7 días." />
+      <PageHead title="Reportes programados" sub="Elegí qué reporte, cada cuánto y a quién. Se genera solo en PDF y Excel, y llega por email o WhatsApp con un link de descarga válido por 7 días." />
       {err && <div className="inline-err" role="alert">{err}</div>}
       <section className="card">
         <h2>Programados</h2>
@@ -78,7 +78,7 @@ export default function ReportSchedulesScreen() {
               {f.frequency === "monthly" && <label className="field">Día del mes<input type="number" min={1} max={28} value={f.monthday} onChange={(e) => setF({ ...f, monthday: +e.target.value })} /></label>}
               <label className="field">Hora<input type="number" min={0} max={23} value={f.hour} onChange={(e) => setF({ ...f, hour: +e.target.value })} /></label>
             </div>
-            <label className="field">Destinatarios (emails separados por coma)<input value={f.recipients} onChange={(e) => setF({ ...f, recipients: e.target.value })} placeholder="gerencia@cliente.com, ops@cliente.com" required /></label>
+            <label className="field">Destinatarios (emails o WhatsApp, separados por coma)<input value={f.recipients} onChange={(e) => setF({ ...f, recipients: e.target.value })} placeholder="gerencia@cliente.com, +5491122334455" required /></label>
             <div><button className="btn primary" type="submit"><CalendarClock size={14} /> Programar</button></div>
           </form>
         </section>
@@ -92,7 +92,7 @@ export default function ReportSchedulesScreen() {
               <tr key={r.id}><td>{list.find((s) => s.id === r.schedule_id)?.name ?? label(KIND, r.kind)}</td>
                 <td>{fmtDateTime(r.period_from)} a {fmtDateTime(r.period_to)}</td><td className="r">{r.rows ?? "—"}</td>
                 <td title={r.error ?? ""}>{STATUS[r.status] ?? r.status}{r.error && r.status !== "error" ? " (sin email)" : ""}</td>
-                <td className="r">{r.file_path && <button className="btn sm" onClick={() => download(r)}><Download size={14} /> CSV</button>}</td></tr>))}
+                <td className="r">{([["PDF", r.file_pdf], ["Excel", r.file_xlsx], ["CSV", r.file_path]] as const).map(([l, p]) => p && <button key={l} className="btn sm" onClick={() => download(p)}><Download size={14} /> {l}</button>)}</td></tr>))}
             </tbody></table></div>
         ) : <p className="hint">Nada generado todavía.</p>}
       </section>
