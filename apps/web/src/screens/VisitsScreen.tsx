@@ -32,7 +32,7 @@ export default function VisitsScreen() {
     <Crud
       table="visit" title="Visitas" sub="Agenda de visitas a clientes. El agente las inicia y cierra desde la app."
       icon={CalendarCheck} edit={canTasks(me.role)} refs={refs} newLabel="Nueva visita" order={["scheduled_at", true]}
-      defaults={{ status: "scheduled" }} filter={filter}
+      defaults={{ status: "scheduled", service_min: 20 }} filter={filter}
       rowFilter={(r) => !on || day(new Date(r.scheduled_at)) === on}
       search={(r, rf) => `${rf.client.get(r.client_id) ?? ""} ${rf.asset.get(r.asset_id) ?? ""} ${LABEL[r.status]}`}
       empty="Programá la primera con “Nueva visita”."
@@ -40,6 +40,9 @@ export default function VisitsScreen() {
         { key: "client_id", label: "Cliente", type: "ref", ref: "client", required: true },
         { key: "asset_id", label: "Asignada a", type: "ref", ref: "asset" },
         { key: "scheduled_at", label: "Fecha y hora", type: "datetime", required: true },
+        { key: "window_from", label: "El cliente recibe desde (opcional)", type: "time" },
+        { key: "window_to", label: "Hasta (opcional)", type: "time" },
+        { key: "service_min", label: "Duración estimada (minutos)", type: "number", required: true },
         { key: "status", label: "Estado", type: "select", options: VISIT_STATUS, required: true },
         { key: "notes", label: "Notas", type: "textarea" },
       ]}
