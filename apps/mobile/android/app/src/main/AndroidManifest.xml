@@ -22,7 +22,7 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
     <application
         android:label="Avoir Campo"
-        android:name="${applicationName}"
+        android:name=".AvoirApp"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
