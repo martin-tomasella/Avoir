@@ -4,7 +4,7 @@ Motor de ruteo para Avoir (`route-optimize`, `eta-refresh`) y, más adelante, Fl
 servidor público, que funciona pero no tiene garantía de servicio ni permite volumen comercial.
 
 1. El workflow `osrm` baja Argentina de Geofabrik, la procesa y publica el resultado en el release `osrm-argentina`.
-2. EasyPanel → proyecto `auxiliares007` → **+ Servicio → Compose** → pegar `docker-compose.yml`. Necesita ~1,5 GB de RAM y ~6 GB de disco.
+2. EasyPanel → proyecto `auxiliares007` → **+ Servicio → Compose** → pegar `docker-compose.yml`. Usa ~20 MB de RAM (el mapa se lee del disco) y ~7 GB de disco.
 3. Dominio con HTTPS al servicio `osrm`, puerto 5000. Probar:
    `curl 'https://<dominio>/route/v1/driving/-58.38,-34.60;-58.40,-34.61'` → `"code":"Ok"`.
 4. Supabase → Edge Functions → Secrets: `OSRM_URL=https://<dominio>`.
