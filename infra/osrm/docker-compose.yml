@@ -1,5 +1,5 @@
 # NC-04 — OSRM propio (Argentina). El mapa llega ya procesado desde el release "osrm-argentina" (workflow osrm.yml):
-# el VPS no lo procesa, así que no necesita los ~6 GB de RAM que pide ese paso. Servirlo usa ~1,5 GB.
+# el VPS no lo procesa, así que no necesita los ~6 GB de RAM que pide ese paso. Servirlo desde disco usa ~20 MB de RAM (medido) y ~7 GB de disco.
 # En EasyPanel: servicio "Compose" con este archivo; dominio al servicio osrm, puerto 5000.
 services:
   mapa: # baja el mapa y, una vez por día, mira si hay uno nuevo. Conserva el vigente y el anterior.
