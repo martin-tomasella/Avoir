@@ -63,7 +63,7 @@ const NAV: { grp: string; items: Item[] }[] = [
   { grp: "Comercial", items: [
     { k: "clientes", label: "Clientes", icon: Building2 },
     { k: "visitas", label: "Visitas", icon: CalendarCheck },
-    { k: "ruteo", label: "Ruteo de visitas", icon: Navigation },
+    { k: "ruteo", label: "Planificación", icon: Navigation },
     { k: "productos", label: "Productos", icon: Package },
     { k: "pedidos", label: "Pedidos", icon: ShoppingCart },
     { k: "oportunidades", label: "Oportunidades", icon: TrendingUp },
