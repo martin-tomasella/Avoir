@@ -1,0 +1,7 @@
+# Avisos semanales de dependencias con fallas de seguridad conocidas (29/12/2026).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

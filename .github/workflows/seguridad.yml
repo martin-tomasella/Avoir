@@ -1,0 +1,22 @@
+# Auditoría de seguridad semanal (29/12/2026): busca claves o secretos subidos al repo.
+# Corre los lunes a las 9 (Argentina), en cada push a main y a mano. Gratis: gitleaks es libre para cuentas personales.
+name: seguridad
+on:
+  schedule:
+    - cron: "0 12 * * 1"
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  secretos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
