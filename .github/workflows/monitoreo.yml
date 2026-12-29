@@ -4,6 +4,7 @@ name: monitoreo
 on:
   schedule: [{ cron: "7,22,37,52 * * * *" }]
   workflow_dispatch:
+  push: { paths: [.github/workflows/monitoreo.yml] }  # se prueba solo al cambiarlo
 permissions: { contents: read }
 jobs:
   servicios:
