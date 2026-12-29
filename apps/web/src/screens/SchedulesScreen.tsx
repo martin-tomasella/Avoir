@@ -6,9 +6,9 @@ import { canConfig, errText, useMe } from "../lib/me";
 import { DAYS, formatRanges, parseRanges, summarize, type DayKey, type Rules } from "../lib/schedule";
 import { Empty, PageHead } from "../components/ui";
 
-type Schedule = { id: string; name: string; rules: Rules; auto_end: boolean };
+type Schedule = { id: string; name: string; rules: Rules; auto_end: boolean; late_alert_min: number | null };
 type Asset = { id: string; person_name: string | null; alias: string | null; cargo: string | null };
-type Draft = { id?: string; name: string; days: Record<DayKey, string>; auto_end: boolean; assets: Set<string> };
+type Draft = { id?: string; name: string; days: Record<DayKey, string>; auto_end: boolean; late: string; assets: Set<string> };
 
 const WEEKDAYS: DayKey[] = ["tue", "wed", "thu", "fri"];
 
@@ -23,7 +23,7 @@ export default function SchedulesScreen() {
 
   async function load() {
     const [s, l, a] = await Promise.all([
-      supabase.from("work_schedule").select("id,name,rules,auto_end").order("name"),
+      supabase.from("work_schedule").select("id,name,rules,auto_end,late_alert_min" as "*").order("name"),
       supabase.from("asset_schedule").select("asset_id,schedule_id"),
       supabase.from("asset").select("id,person_name,alias,cargo").eq("active", true).order("person_name"),
     ]);
@@ -39,7 +39,7 @@ export default function SchedulesScreen() {
   function open(s?: Schedule) {
     setErr(null);
     setDraft({
-      id: s?.id, name: s?.name ?? "", auto_end: s?.auto_end ?? false, assets: new Set(s ? assigned(s.id) : []),
+      id: s?.id, name: s?.name ?? "", auto_end: s?.auto_end ?? false, late: s?.late_alert_min ? String(s.late_alert_min) : "", assets: new Set(s ? assigned(s.id) : []),
       days: Object.fromEntries(DAYS.map(([k]) => [k, s ? formatRanges(s.rules?.[k]) : WEEKDAYS.includes(k) || k === "mon" ? "09:00–18:00" : ""])) as Record<DayKey, string>,
     });
   }
@@ -51,7 +51,7 @@ export default function SchedulesScreen() {
       if ("error" in r) return r.error;
       if (r.ranges.length) rules[k] = r.ranges;
     }
-    const body = { name: d.name.trim(), rules, auto_end: d.auto_end };
+    const body = { name: d.name.trim(), rules, auto_end: d.auto_end, late_alert_min: d.late ? Number(d.late) : null };
     const res = d.id
       ? await supabase.from("work_schedule").update(body).eq("id", d.id).select("id").single()
       : await supabase.from("work_schedule").insert({ ...body, company_id: me.company_id! }).select("id").single();
@@ -252,6 +252,8 @@ function Editor({ draft, assets, onSave, onDelete, onClose }: {
           </button>
         </fieldset>
         <label className="chk"><input type="checkbox" checked={d.auto_end} onChange={(e) => setD({ ...d, auto_end: e.target.checked })} /> Cerrar la jornada automáticamente al terminar el horario</label>
+        <label className="field">Avisar si alguien no fichó a los… (minutos, vacío = no avisar)
+          <input type="number" min={5} max={240} value={d.late} onChange={(e) => setD({ ...d, late: e.target.value })} placeholder="15" /></label>
         <div className="field">
           <span>Se aplica a <span className="hint">· {d.assets.size} {d.assets.size === 1 ? "activo" : "activos"}</span></span>
           {assets.length > 8 && (

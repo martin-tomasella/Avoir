@@ -60,6 +60,7 @@ export default function AvisosScreen() {
         ]}
         extra={(r) => <Prueba key={r.id} contacto={r} />}
       />
+      <Formularios />
       <ClienteFinal />
       <Historial />
     </>
@@ -77,6 +78,29 @@ function Prueba({ contacto }: { contacto: Row }) {
     <div style={{ marginTop: 12 }}>
       <button type="button" className="btn" onClick={test}><Send size={14} /> Enviar mensaje de prueba</button>
       {msg && <p className="hint" role="status">{msg}</p>}
+    </div>
+  );
+}
+
+/** AV-10 — Qué formularios avisan apenas llegan. */
+function Formularios() {
+  const [rows, setRows] = useState<{ id: string; name: string; notify: boolean }[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const load = () => db.from("form_template").select("id,name,notify").order("name").then(({ data }: { data: typeof rows | null }) => setRows(data ?? []));
+  useEffect(() => { load(); }, []);
+  async function toggle(id: string, notify: boolean) {
+    const { error } = await db.from("form_template").update({ notify }).eq("id", id);
+    setErr(errText(error)); load();
+  }
+  if (!rows.length) return null;
+  return (
+    <div className="page" style={{ paddingTop: 0 }}>
+      <section className="card" aria-labelledby="h-form">
+        <h2 id="h-form">Formularios que avisan</h2>
+        <p className="hint">Marcá los que tu equipo tiene que ver apenas llegan, como incidentes o fallas.</p>
+        {err && <div className="inline-err" role="alert">{err}</div>}
+        {rows.map((f) => <label key={f.id} className="chk"><input type="checkbox" checked={f.notify} onChange={(e) => toggle(f.id, e.target.checked)} /> {f.name}</label>)}
+      </section>
     </div>
   );
 }
