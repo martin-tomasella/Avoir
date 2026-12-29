@@ -1,0 +1,26 @@
+# Cada 15 minutos mira desde afuera web, colector, base y copia externa. Si algo falla, GitHub avisa por mail al dueño del repo.
+# Los horarios de GitHub solo corren desde la rama por defecto (main) y pueden demorarse unos minutos.
+name: monitoreo
+on:
+  schedule: [{ cron: "7,22,37,52 * * * *" }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  servicios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env: { RESPALDO_URL: "${{ vars.RESPALDO_URL }}" }
+        run: |
+          . apps/web/.env.production
+          mal=0; ver() { if "${@:2}" > /tmp/r; then echo "ok    $1"; else echo "::error::$1 no responde"; mal=1; fi; }
+          c() { curl -fsS --max-time 20 --retry 3 --retry-all-errors --retry-delay 20 "$@"; }
+          ver "Web" c https://avoir-seven.vercel.app/
+          ver "Colector" c "$VITE_COLLECTOR_URL/healthz"
+          ver "Base de datos" c "$VITE_SUPABASE_URL/rest/v1/rpc/public_branding" -H "apikey: $VITE_SUPABASE_ANON_KEY" -H 'Content-Type: application/json' -d '{"p_host":"monitoreo"}'
+          if [ -n "$RESPALDO_URL" ]; then
+            ver "Copia externa" c "$RESPALDO_URL/ultimo.txt"
+            [ $(( $(date +%s) - $(cat /tmp/r) )) -lt 28800 ] || { echo "::error::La última copia externa tiene más de 8 horas"; mal=1; }
+          else echo "::warning::Copia externa sin instalar (infra/respaldo/README.md)"; fi
+          exit $mal

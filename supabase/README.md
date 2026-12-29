@@ -14,7 +14,7 @@
 Los datos están protegidos: RLS gatea todas las tablas (un rol `anon` ve 0 filas).
 Avisos restantes, triados:
 - **spatial_ref_sys sin RLS (ERROR):** tabla de referencia de PostGIS (SRIDs), datos
-  públicos. No se puede habilitar RLS (la posee la extensión). **Falso positivo, se ignora.**
+  públicos. La posee la extensión: no se puede habilitar RLS. Ojo: `anon` puede **escribirla**; se corrige moviendo PostGIS de esquema.
 - **postgis en schema `public` (WARN):** hardening futuro = mover a schema `extensions`.
 - **GraphQL expone tablas a anon/authenticated (WARN):** es discoverability del esquema vía
   pg_graphql, no acceso a datos (RLS protege las filas). No usamos GraphQL; se puede
@@ -46,3 +46,8 @@ Avisos restantes, triados:
 Plantillas a aprobar en Meta (idioma `es_AR`, categoría utilidad), todas con el mismo cuerpo de 4 variables
 (1 título, 2 detalle, 3 hora, 4 empresa): `alarma_iot`, `normalizacion_iot`, `panico`, `llegada`, `vencimiento`, `reporte_listo`, y para clientes finales `visita_en_camino`, `visita_llego`, `visita_encuesta`.
 Ejemplo: `Aviso de Avoir: {{1}}. Detalle: {{2}}. Hora: {{3}}. Empresa: {{4}}. Revisalo en el panel.`
+
+## Permisos (desde 0042)
+Una función nueva nace **sin** permisos para nadie: cada migración tiene que darlos con `grant execute … to authenticated`.
+`anon` solo ejecuta las `public_*`; si se agrega otra, sumarla a `tests/0042_permisos.test.sql`. Una tabla nueva con `company_id`
+necesita además la política `sin_agentes` si no la deben leer los agentes de campo.

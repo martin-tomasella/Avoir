@@ -36,6 +36,9 @@ class CollectorApi {
   final Future<String?> Function() token;
   final http.Client _client;
 
+  /// Marca que manda el servidor después de restaurar un backup: hay que reenviar lo guardado (ver 0045).
+  String? resend;
+
   /// Devuelven el status HTTP; 0 = error de red o timeout.
   Future<int> register() => _post('/v1/app/register', {'install': installId});
 
@@ -55,6 +58,14 @@ class CollectorApi {
             body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 15));
+      if (_ok(r.statusCode)) {
+        try {
+          final j = jsonDecode(r.body);
+          if (j is Map && j['resend'] is String) resend = j['resend'] as String;
+        } on FormatException {
+          // respuesta sin JSON: no hay marca
+        }
+      }
       return r.statusCode;
     } on Exception {
       return 0;
@@ -76,6 +87,18 @@ abstract class QueueStore {
   /// Los primeros [limit] en orden de envío, sin quitarlos.
   Future<List<QueuedMsg>> peek(int limit);
   Future<void> remove(List<int> ids);
+
+  /// Ya entregados: salen de la cola pero quedan 72 h en el teléfono, por si el servidor pierde datos.
+  Future<void> markSent(List<int> ids);
+
+  /// Copia de algo entregado sin pasar por la cola (pánico directo).
+  Future<void> keepSent(Msg msg);
+
+  /// Vuelve a encolar lo entregado, una sola vez por [marker]. El servidor descarta lo que ya tiene.
+  Future<void> requeue(String marker);
+
+  /// Al cambiar de usuario: lo del anterior no se puede reenviar a nombre del nuevo.
+  Future<void> forgetSent();
   Future<int> count();
 }
 
@@ -117,7 +140,10 @@ class Outbox {
         final msgs = [for (final q in batch) q.msg];
         final status = await api.ingest(msgs);
         if (_ok(status)) {
-          await _drop(batch);
+          await store.markSent([for (final q in batch) q.id]);
+          final marker = api.resend;
+          if (marker != null) await store.requeue(marker);
+          pending.value = await store.count();
           _failures = 0;
           lastSent.value = DateTime.now();
           onSent?.call(msgs);
@@ -179,6 +205,7 @@ class PanicSender {
     for (var i = 0;; i++) {
       final status = await api.ingest([msg]);
       if (_ok(status)) {
+        await outbox.store.keepSent(msg);
         state.value = PanicState.received;
         return;
       }
