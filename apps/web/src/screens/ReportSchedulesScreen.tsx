@@ -10,7 +10,7 @@ type Run = { id: string; schedule_id: string | null; kind: string; period_from: 
 const KIND: [string, string][] = [["visits", "Visitas"], ["tasks", "Tareas"], ["alarms", "Alarmas"], ["forms", "Formularios"], ["patrols", "Rondas"], ["workday", "Jornadas"], ["km", "Kilómetros"]];
 const FREQ: [string, string][] = [["daily", "Diario"], ["weekly", "Semanal"], ["monthly", "Mensual"]];
 const DAYS = ["", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
-const STATUS: Record<string, string> = { pending: "Generando", generated: "Listo para descargar", sent: "Enviado", error: "Error" };
+const STATUS: Record<string, string> = { pending: "Generando", generated: "Listo para descargar", sent: "Listo · el envío figura en Avisos", error: "Error" };
 const label = (l: [string, string][], k: string) => l.find(([x]) => x === k)?.[1] ?? k;
 
 /** AV-07 — Reportes que se generan y mandan solos. */

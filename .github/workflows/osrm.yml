@@ -2,7 +2,7 @@
 name: osrm
 on:
   push:
-    branches: [piloto, feat/nc-04-ruteo]
+    branches: [piloto]
     paths: ["infra/osrm/**", ".github/workflows/osrm.yml"]
   schedule: [{ cron: "17 5 3 * *" }]
   workflow_dispatch:
