@@ -26,7 +26,7 @@ class Job {
   DateTime? get when => DateTime.tryParse(raw['scheduled_at'] as String? ?? '')?.toLocal();
   Map<String, dynamic>? get place => raw['place'] as Map<String, dynamic>?;
   LatLng? get at => place == null ? null : LatLng((place!['lat'] as num).toDouble(), (place!['lon'] as num).toDouble());
-  bool get inProgress => status == 'in_progress';
+  bool get inProgress => status == 'in_progress' || status == 'paused';
 }
 
 /// Tareas activas del agente, ya ordenadas por prioridad. null = sin red.

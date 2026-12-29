@@ -189,7 +189,9 @@ class _TaskPageState extends State<TaskPage> {
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             StatusChip('Prioridad ${priorityLabel[j.priority] ?? j.priority}', j.color, icon: Icons.flag_rounded),
-            StatusChip(_status == 'in_progress' ? 'En curso' : 'Pendiente', _status == 'in_progress' ? C.online : C.recent),
+            StatusChip(
+                _status == 'in_progress' ? 'En curso' : _status == 'paused' ? 'Pausada' : 'Pendiente',
+                _status == 'in_progress' ? C.online : C.recent),
           ]),
           const SizedBox(height: 16),
           AccentCard(
@@ -224,16 +226,24 @@ class _TaskPageState extends State<TaskPage> {
           if (_status != 'in_progress')
             FilledButton.icon(
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('INICIAR TAREA'),
+              label: Text(_status == 'paused' ? 'RETOMAR TAREA' : 'INICIAR TAREA'),
               onPressed: _busy ? null : () => _set('in_progress'),
             )
-          else
+          else ...[
+            // Pausar corta el tramo de horas (almuerzo, traslado, esperar un repuesto).
+            OutlinedButton.icon(
+              icon: const Icon(Icons.pause_rounded, size: 18),
+              label: const Text('PAUSAR'),
+              onPressed: _busy ? null : () => _set('paused'),
+            ),
+            const SizedBox(height: 10),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: C.online),
               icon: const Icon(Icons.check_rounded),
               label: const Text('FINALIZAR TAREA'),
               onPressed: _busy ? null : () => _set('done'),
             ),
+          ],
         ],
       ),
     );

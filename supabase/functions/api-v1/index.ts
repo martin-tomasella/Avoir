@@ -1,4 +1,4 @@
-// api-v1 — API pública de lectura para integraciones de clientes (NC-02 / AV-08).
+// api-v1 — API pública para integraciones de clientes (NC-02 / AV-08). Lectura + POST /v1/tasks (alta por external_ref).
 // Autenticación: Authorization: Bearer av_live_… (clave creada en Integraciones). La empresa sale de la clave.
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (las inyecta Supabase).
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -31,12 +31,17 @@ const OPENAPI = {
       { name: "from", in: "query", schema: { type: "string", format: "date-time" } }, { name: "to", in: "query", schema: { type: "string", format: "date-time" } }] } },
     "/v1/events": { get: { summary: "Eventos de los equipos desde una fecha (default 24 h, máx. 1000)", parameters: [{ name: "since", in: "query", schema: { type: "string", format: "date-time" } }] } },
     "/v1/visits": { get: { summary: "Visitas de un día", parameters: [{ name: "day", in: "query", schema: { type: "string", format: "date" } }] } },
-    "/v1/tasks": { get: { summary: "Tareas (últimas 500)", parameters: [{ name: "status", in: "query", schema: { type: "string", enum: TASK_STATUS } }] } },
+    "/v1/tasks": { get: { summary: "Tareas (últimas 500)", parameters: [{ name: "status", in: "query", schema: { type: "string", enum: TASK_STATUS } }] },
+      post: { summary: "Crea o cambia una tarea por external_ref (asignar, reasignar, cancelar con cancel=true)",
+        requestBody: { content: { "application/json": { schema: { type: "object", required: ["external_ref"], properties: {
+          external_ref: { type: "string" }, title: { type: "string" }, description: { type: "string" },
+          priority: { type: "string", enum: ["low", "normal", "high", "critical"] }, asset_id: { type: "string", format: "uuid" },
+          client_id: { type: "string", format: "uuid" }, scheduled_at: { type: "string", format: "date-time" }, cancel: { type: "boolean" } } } } } } } },
     "/v1/alarms": { get: { summary: "Alarmas desde una fecha (default 24 h)", parameters: [{ name: "since", in: "query", schema: { type: "string", format: "date-time" } }] } },
     "/v1/form-submissions": { get: { summary: "Formularios enviados desde una fecha (default 24 h)", parameters: [{ name: "since", in: "query", schema: { type: "string", format: "date-time" } }] } },
   },
   "x-webhooks": {
-    events: ["alarm.created", "alarm.closed", "visit.completed", "task.completed", "form.submitted", "workday.started", "workday.ended"],
+    events: ["alarm.created", "alarm.closed", "visit.completed", "task.assigned", "task.started", "task.paused", "task.completed", "task.cancelled", "form.submitted", "workday.started", "workday.ended"],
     signature: "X-Signature: sha256=<hex HMAC-SHA256 del cuerpo con el secreto de la suscripción>",
   },
 };
@@ -44,7 +49,8 @@ const OPENAPI = {
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^.*\/api-v1/, "") || "/";
-  if (req.method !== "GET") return json({ error: "method_not_allowed" }, 405);
+  const write = req.method === "POST" && path === "/v1/tasks";
+  if (req.method !== "GET" && !write) return json({ error: "method_not_allowed" }, 405);
   if (path === "/v1/openapi.json") return json(OPENAPI);
 
   const key = req.headers.get("authorization")?.match(/^Bearer\s+(av_live_[0-9a-f]{48})$/)?.[1];
@@ -54,6 +60,15 @@ Deno.serve(async (req) => {
   if (!auth.data) return json({ error: "unauthorized", message: "Clave inválida o revocada" }, 401);
   const { company_id: c, allowed, retry_after } = auth.data as { company_id: string; allowed: boolean; retry_after: number };
   if (!allowed) return json({ error: "rate_limited" }, 429, { "Retry-After": String(retry_after) });
+
+  if (write) {
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "bad_request", message: "Cuerpo JSON requerido" }, 400);
+    const w = await db.rpc("api_task_upsert", { p_company: c, p: body });
+    if (w.error) return w.error.code === "22023" || w.error.code === "22P02"
+      ? json({ error: "bad_request", message: w.error.message }, 400) : json({ error: "internal" }, 500);
+    return json({ data: w.data });
+  }
 
   const q = url.searchParams;
   let r;
