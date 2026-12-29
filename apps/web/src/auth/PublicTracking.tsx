@@ -59,9 +59,9 @@ function Survey({ token }: { token: string }) {
   return (
     <form className="card" onSubmit={send} style={{ display: "grid", gap: 12 }}>
       <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend><h2>¿Cómo te atendimos?</h2></legend>
-        <div className="toolbar">{[1, 2, 3, 4, 5].map((i) => (
-          <label key={i} className={"btn" + (n === i ? " primary" : "")} style={{ minWidth: 48, justifyContent: "center", cursor: "pointer" }}>
-            <input type="radio" name="nota" value={i} checked={n === i} onChange={() => setN(i)} className="sr-only" />{i}</label>))}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8, margin: "8px 0" }}>{[1, 2, 3, 4, 5].map((i) => (
+          <label key={i} className={"btn" + (n === i ? " primary" : "")} style={{ position: "relative", justifyContent: "center", cursor: "pointer", minHeight: 48 }}>
+            <input type="radio" name="nota" value={i} checked={n === i} onChange={() => setN(i)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", margin: 0, opacity: 0, cursor: "pointer" }} />{i}</label>))}</div>
         <p className="hint">1 = muy mal · 5 = excelente</p></fieldset>
       <label className="field">Comentario (opcional)<textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
       {msg && <div className="inline-err" role="alert">{msg}</div>}
