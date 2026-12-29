@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { supabase } from "../lib/supabase";
@@ -36,8 +36,37 @@ export function PublicTracking({ token }: { token: string }) {
       </div>
       {t.status === "en_route" && t.position && <LiveMap at={t.position} to={t.destination ?? null} />}
       {t.status === "en_route" && <p className="hint">{t.position ? `Ubicación de las ${hhmm(t.position.ts)}. Se actualiza sola.` : "Esperando la ubicación."}{down && " Sin conexión: reintentando."}</p>}
+      {t.status === "done" && <Survey token={token} />}
       {t.receipt && <p>Comprobante registrado a las {hhmm(t.receipt.ts)} · {t.receipt.intact ? "verificado" : "con modificaciones"}.</p>}
     </main>
+  );
+}
+
+/** AV-03 — Encuesta de 1 a 5 al terminar la visita. */
+function Survey({ token }: { token: string }) {
+  const [s, setS] = useState<{ ask: boolean; rating: number | null } | null>(null);
+  const [n, setN] = useState(0);
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { supabase.rpc("public_visit_survey" as never, { p_token: token } as never).then(({ data }) => setS(data as typeof s)); }, [token]);
+  if (s?.rating) return <p>Calificaste la visita con {s.rating} de 5. ¡Gracias!</p>;
+  if (!s?.ask) return null;
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    const { data, error } = await supabase.rpc("public_rate" as never, { p_token: token, p_rating: n, p_comment: note } as never);
+    if (error || !data) setMsg("No se pudo guardar. Probá de nuevo."); else setS({ ask: false, rating: n });
+  }
+  return (
+    <form className="card" onSubmit={send} style={{ display: "grid", gap: 12 }}>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend><h2>¿Cómo te atendimos?</h2></legend>
+        <div className="toolbar">{[1, 2, 3, 4, 5].map((i) => (
+          <label key={i} className={"btn" + (n === i ? " primary" : "")} style={{ minWidth: 48, justifyContent: "center", cursor: "pointer" }}>
+            <input type="radio" name="nota" value={i} checked={n === i} onChange={() => setN(i)} className="sr-only" />{i}</label>))}</div>
+        <p className="hint">1 = muy mal · 5 = excelente</p></fieldset>
+      <label className="field">Comentario (opcional)<textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      {msg && <div className="inline-err" role="alert">{msg}</div>}
+      <div><button className="btn primary" disabled={!n}>Enviar</button></div>
+    </form>
   );
 }
 

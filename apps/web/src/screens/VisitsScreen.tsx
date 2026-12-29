@@ -53,7 +53,9 @@ export default function VisitsScreen() {
         { label: "Estado", render: (r) => r.status === "scheduled" && r.en_route_at ? <Tag text="En camino" tone="online" /> : <Tag text={LABEL[r.status] ?? r.status} tone={TONE[r.status as keyof typeof TONE] ?? "offline"} /> },
         { label: "Llegada", num: true, render: (r) => r.checkin_at ? fmtDateTime(r.checkin_at) : <span className="muted">—</span> },
         { label: "Salida", num: true, render: (r) => r.checkout_at ? fmtDateTime(r.checkout_at) : <span className="muted">—</span> },
+        { label: "Nota", num: true, render: (r) => r.rating ? <span title={r.rating_comment ?? ""}>{r.rating}/5</span> : <span className="muted">—</span> },
       ]}
+      extra={(r) => r.rating ? <p style={{ marginTop: 12 }}><b>Calificación del cliente: {r.rating} de 5.</b>{r.rating_comment ? ` “${r.rating_comment}”` : ""}</p> : null}
     />
   );
 }

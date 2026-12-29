@@ -44,5 +44,5 @@ Avisos restantes, triados:
 | `RESEND_API_KEY`, `NOTIFY_FROM` | Email. Sin dominio verificado, Resend solo entrega al dueño de la cuenta |
 
 Plantillas a aprobar en Meta (idioma `es_AR`, categoría utilidad), todas con el mismo cuerpo de 4 variables
-(1 título, 2 detalle, 3 hora, 4 empresa): `alarma_iot`, `normalizacion_iot`, `panico`, `llegada`, `vencimiento`, `reporte_listo`.
+(1 título, 2 detalle, 3 hora, 4 empresa): `alarma_iot`, `normalizacion_iot`, `panico`, `llegada`, `vencimiento`, `reporte_listo`, y para clientes finales `visita_en_camino`, `visita_llego`, `visita_encuesta`.
 Ejemplo: `Aviso de Avoir: {{1}}. Detalle: {{2}}. Hora: {{3}}. Empresa: {{4}}. Revisalo en el panel.`
