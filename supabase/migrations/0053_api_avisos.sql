@@ -1,4 +1,4 @@
--- 0046 — NC-01: otros productos (Theron, FlotaVisor) mandan avisos por la API: POST /v1/notifications.
+-- 0053 — NC-01: otros productos (Theron, FlotaVisor) mandan avisos por la API: POST /v1/notifications.
 -- La clave necesita permiso explícito: las que ya existen y las nuevas nacen sin él. Solo llega a los contactos
 -- de aviso cargados en la empresa; quien llama no elige destinatarios.
 alter table public.api_key add column can_notify boolean not null default false;
