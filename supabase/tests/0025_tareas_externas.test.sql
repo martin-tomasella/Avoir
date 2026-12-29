@@ -21,14 +21,15 @@ do $$ declare v_id uuid := (select (x->>'id')::uuid from jsonb_array_elements(ap
   assert (select x->>'status' from jsonb_array_elements(app_my_tasks()) x where (x->>'id')::uuid = v_id) = 'paused', 'no figura pausada';
   perform app_task_set_status(v_id, 'in_progress', '2026-12-29T14:00:00-03');
   perform app_task_set_status(v_id, 'done', '2026-12-29T15:30:00-03', 'listo');
-  assert (select count(*) from task_time_entry where task_id = v_id) = 2, 'tramos';
-  assert (select sum(ended_at - started_at) from task_time_entry where task_id = v_id) = interval '2 hours 30 minutes', 'horas';
   begin perform api_task_upsert('00000000-0000-0000-0000-00000000000a', '{"external_ref":"x"}'); assert false, 'la API interna quedó expuesta';
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 
 do $$ begin
+  -- Se mira sin rol: un agente no lee las tablas (0042).
+  assert (select count(*) from task_time_entry where task_id = (select id from task where external_ref = 'theron-it:1')) = 2, 'tramos';
+  assert (select sum(ended_at - started_at) from task_time_entry where task_id = (select id from task where external_ref = 'theron-it:1')) = interval '2 hours 30 minutes', 'horas';
   assert (select array_agg(event order by id) from webhook_delivery) = '{task.assigned,task.started,task.paused,task.started,task.completed}', 'eventos';
   assert (select jsonb_array_length(payload->'data'->'entries') from webhook_delivery where event = 'task.completed') = 2, 'task.completed sin tramos';
   assert (select payload->'data'->>'external_ref' from webhook_delivery where event = 'task.completed') = 'theron-it:1';
