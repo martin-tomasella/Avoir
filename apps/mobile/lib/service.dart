@@ -189,6 +189,7 @@ class AvoirTask extends TaskHandler {
       case 'login':
         _session = Session.fromJson(c['session'] as Map<String, dynamic>);
         _authLost = false;
+        await _outbox.store.forgetSent();
         await _prefs.setString('session', jsonEncode(_session!.toJson()));
         await _online();
         await _evaluate();

@@ -9,6 +9,8 @@ import 'package:http/testing.dart';
 /// Misma semántica que SqliteStore: orden prio DESC, id ASC.
 class MemoryStore implements QueueStore {
   final _rows = <(int, int, Msg)>[];
+  final _sent = <(int, int, Msg)>[];
+  final _markers = <String>{};
   int _next = 0;
 
   @override
@@ -24,6 +26,25 @@ class MemoryStore implements QueueStore {
   Future<void> remove(List<int> ids) async => _rows.removeWhere((r) => ids.contains(r.$1));
 
   @override
+  Future<void> markSent(List<int> ids) async {
+    _sent.addAll(_rows.where((r) => ids.contains(r.$1)));
+    await remove(ids);
+  }
+
+  @override
+  Future<void> keepSent(Msg msg) async => _sent.add((_next++, 1, msg));
+
+  @override
+  Future<void> requeue(String marker) async {
+    if (!_markers.add(marker)) return;
+    _rows.addAll(_sent);
+    _sent.clear();
+  }
+
+  @override
+  Future<void> forgetSent() async => _sent.clear();
+
+  @override
   Future<int> count() async => _rows.length;
 }
 
@@ -31,11 +52,12 @@ class MemoryStore implements QueueStore {
 class FakeServer {
   final calls = <(String, Map<String, dynamic>, String?)>[];
   int Function(String path, int n) status = (_, _) => 200;
+  String body = '{}';
 
   late final client = MockClient((req) async {
     calls.add((req.url.path, jsonDecode(req.body) as Map<String, dynamic>, req.headers['Authorization']));
     final n = calls.where((c) => c.$1 == req.url.path).length;
-    return http.Response('{}', status(req.url.path, n));
+    return http.Response(body, status(req.url.path, n));
   });
 
   List<List<dynamic>> get ingests => [
@@ -78,6 +100,38 @@ void main() {
       expect(server.calls.first.$3, 'Bearer tok');
       expect(await store.count(), 0);
       expect(outbox.pending.value, 0);
+    });
+
+    test('tras restaurar el servidor, reenvía lo guardado una sola vez por marca', () async {
+      final server = FakeServer();
+      final store = MemoryStore();
+      await fill(store, 150);
+      final outbox = Outbox(store, server.api());
+      await outbox.flush();
+      expect(server.ingests.length, 2);
+
+      server.body = '{"received":1,"resend":"restauracion-1"}';
+      await store.add(pos(150));
+      await outbox.flush();
+      expect(seqs(server.ingests.skip(2)), [150, ...List.generate(151, (i) => i)]);
+      expect(outbox.pending.value, 0);
+
+      await store.add(pos(151));
+      await outbox.flush();
+      expect(seqs(server.ingests.skip(5)), [151]); // misma marca: no repite
+    });
+
+    test('al cambiar de usuario no se reenvía lo del anterior', () async {
+      final server = FakeServer();
+      final store = MemoryStore();
+      await fill(store, 5);
+      final outbox = Outbox(store, server.api());
+      await outbox.flush();
+      await store.forgetSent();
+      server.body = '{"resend":"r"}';
+      await store.add(pos(5));
+      await outbox.flush();
+      expect(seqs(server.ingests.skip(1)), [5, 5]); // lo propio sí, una vez
     });
 
     test('5xx: no borra, reintenta con backoff y no duplica', () {
