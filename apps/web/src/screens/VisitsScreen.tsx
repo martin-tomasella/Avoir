@@ -50,7 +50,7 @@ export default function VisitsScreen() {
         { label: "Fecha", num: true, render: (r) => fmtDateTime(r.scheduled_at) },
         { label: "Cliente", render: (r, rf) => <b>{rf.client.get(r.client_id) ?? "—"}</b> },
         { label: "Asignada a", render: (r, rf) => rf.asset.get(r.asset_id) ?? <span className="muted">Sin asignar</span> },
-        { label: "Estado", render: (r) => <Tag text={LABEL[r.status] ?? r.status} tone={TONE[r.status as keyof typeof TONE] ?? "offline"} /> },
+        { label: "Estado", render: (r) => r.status === "scheduled" && r.en_route_at ? <Tag text="En camino" tone="online" /> : <Tag text={LABEL[r.status] ?? r.status} tone={TONE[r.status as keyof typeof TONE] ?? "offline"} /> },
         { label: "Llegada", num: true, render: (r) => r.checkin_at ? fmtDateTime(r.checkin_at) : <span className="muted">—</span> },
         { label: "Salida", num: true, render: (r) => r.checkout_at ? fmtDateTime(r.checkout_at) : <span className="muted">—</span> },
       ]}
