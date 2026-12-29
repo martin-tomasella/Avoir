@@ -1,13 +1,13 @@
 # OSRM propio (NC-04)
 
-Motor de ruteo para Avoir (`route-optimize`) y FlotaVisor (`fv-route-plan`). Hoy ambos usan el OSRM público
-(`router.project-osrm.org`), que funciona pero no tiene garantía de servicio ni permite volumen comercial.
+Motor de ruteo para Avoir (`route-optimize`, `eta-refresh`) y, más adelante, FlotaVisor. Sin `OSRM_URL` se usa el
+servidor público, que funciona pero no tiene garantía de servicio ni permite volumen comercial.
 
-1. EasyPanel → proyecto `auxiliares007` → **+ Servicio → Compose** → pegar `docker-compose.yml`.
-2. Dominio para el servicio `osrm` puerto 5000 (p. ej. `osrm.<dominio>`), con HTTPS.
-3. Esperar a que termine `osrm-prep` (primer arranque, 20–30 min).
-4. Probar: `curl 'https://osrm.<dominio>/route/v1/driving/-58.38,-34.60;-58.40,-34.61'` → `"code":"Ok"`.
-5. Supabase Avoir → Edge Functions → Secrets: `OSRM_URL=https://osrm.<dominio>`. FlotaVisor: el mismo secreto.
+1. El workflow `osrm` baja Argentina de Geofabrik, la procesa y publica el resultado en el release `osrm-argentina`.
+2. EasyPanel → proyecto `auxiliares007` → **+ Servicio → Compose** → pegar `docker-compose.yml`. Necesita ~1,5 GB de RAM y ~6 GB de disco.
+3. Dominio con HTTPS al servicio `osrm`, puerto 5000. Probar:
+   `curl 'https://<dominio>/route/v1/driving/-58.38,-34.60;-58.40,-34.61'` → `"code":"Ok"`.
+4. Supabase → Edge Functions → Secrets: `OSRM_URL=https://<dominio>`.
 
-Requisitos del VPS: 8 GB de RAM para el procesamiento inicial (después usa ~1,5 GB), 3 GB de disco.
-Actualizar el mapa: borrar el volumen `osrm-data` y reiniciar (una vez por mes alcanza).
+El mapa se actualiza solo: el VPS mira una vez por día si hay uno nuevo. La corrida mensual del workflow (`schedule`)
+solo funciona en la rama por defecto de GitHub; mientras sea `main`, relanzarlo con un push a `infra/osrm/`.

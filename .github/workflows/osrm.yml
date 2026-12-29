@@ -1,0 +1,42 @@
+# Procesa el mapa de Argentina para OSRM y lo publica en el release osrm-argentina (NC-04). Gratis: repo público.
+name: osrm
+on:
+  push:
+    branches: [piloto, feat/nc-04-ruteo]
+    paths: ["infra/osrm/**", ".github/workflows/osrm.yml"]
+  schedule: [{ cron: "17 5 3 * *" }]
+  workflow_dispatch:
+concurrency: { group: osrm }
+jobs:
+  mapa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions: { contents: write }
+    env: { IMG: "ghcr.io/project-osrm/osrm-backend:v5.27.1" }
+    steps:
+      - name: Procesar
+        run: |
+          mkdir d && curl -fsSL --retry 3 -o d/map.osm.pbf https://download.geofabrik.de/south-america/argentina-latest.osm.pbf
+          run() { docker run --rm -v "$PWD/d:/data" $IMG "$@"; }
+          run osrm-extract -p /opt/car.lua /data/map.osm.pbf | tail -3
+          run osrm-partition /data/map.osrm | tail -1
+          run osrm-customize /data/map.osrm | tail -1
+          du -sh d
+      - name: Probar (25 paradas en menos de 3 s)
+        run: |
+          docker run -d --name o -p 5000:5000 -v "$PWD/d:/data" $IMG osrm-routed --algorithm mld --mmap --max-table-size 200 /data/map.osrm
+          for i in $(seq 30); do curl -fs 'localhost:5000/route/v1/driving/-58.38,-34.60;-58.40,-34.61' >/dev/null && break; sleep 2; done
+          P=$(python3 -c "import random; random.seed(1); print(';'.join(f'{-58.55+random.random()*.18:.5f},{-34.68+random.random()*.12:.5f}' for _ in range(26)))")
+          curl -fs -w 'matriz de 26 puntos: %{time_total} s\n' "localhost:5000/table/v1/driving/$P?annotations=duration,distance" -o /tmp/t.json | tee /tmp/t.txt
+          curl -fs -w 'ruta de 26 puntos: %{time_total} s\n' "localhost:5000/route/v1/driving/$P?overview=simplified" -o /dev/null
+          python3 -c "import json; d=json.load(open('/tmp/t.json')); assert d['code']=='Ok' and len(d['durations'])==26 and all(x is not None for r in d['durations'] for x in r)"
+          awk '{ exit !($5 < 3) }' /tmp/t.txt
+          docker stats --no-stream --format 'memoria en uso: {{.MemUsage}}' o
+      - name: Publicar
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          tar c -C d --exclude=map.osm.pbf . | zstd -T0 -10 -o argentina.tar.zst; ls -lh argentina.tar.zst
+          date +%F > version.txt
+          gh release view osrm-argentina >/dev/null 2>&1 || gh release create osrm-argentina --target "$GITHUB_SHA" --prerelease --title "Mapa OSRM de Argentina" --notes "Lo genera el workflow osrm. Datos © colaboradores de OpenStreetMap (ODbL)."
+          gh release upload osrm-argentina argentina.tar.zst --clobber
+          gh release upload osrm-argentina version.txt --clobber
