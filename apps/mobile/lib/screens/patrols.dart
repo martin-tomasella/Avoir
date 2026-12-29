@@ -117,6 +117,25 @@ class _PatrolRunPageState extends State<PatrolRunPage> {
     });
   }
 
+  /// Novedad sobre un punto ya marcado ("portón abierto", "luz quemada").
+  Future<void> _note(Map<String, dynamic> pt) async {
+    final c = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Novedad en ${pt['name']}'),
+        content: TextField(controller: c, autofocus: true, minLines: 2, maxLines: 5, maxLength: 1000),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Guardar')),
+        ],
+      ),
+    );
+    if (text == null || text.isEmpty) return;
+    final r = await rpc('app_patrol_note', {'p_run': _run, 'p_point': pt['id'], 'p_note': text});
+    if (mounted) setState(() => _msg = r is Map && r['ok'] == true ? 'Novedad guardada' : 'No se guardó la novedad: probá de nuevo');
+  }
+
   Future<String?> _scanQr() => Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const _QrPage()));
 
   Future<String?> _readNfc() async {
@@ -162,7 +181,7 @@ class _PatrolRunPageState extends State<PatrolRunPage> {
                 title: Text(pt['name'] as String? ?? 'Punto'),
                 subtitle: pt['has_tag'] == true ? null : const Text('Sin tag asignado', style: TextStyle(color: C.alarm)),
                 trailing: _checked.contains(pt['id'])
-                    ? null
+                    ? IconButton(tooltip: 'Agregar novedad', icon: const Icon(Icons.note_add_outlined), onPressed: () => _note(pt))
                     : Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(tooltip: 'Escanear QR', icon: const Icon(Icons.qr_code_scanner_rounded),
                             onPressed: () async => _mark(pt, 'qr', await _scanQr())),
