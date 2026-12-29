@@ -19,7 +19,7 @@ const ES: Record<string, string> = {
   scheduled: "Programada", in_progress: "En curso", done: "Realizada", missed: "No realizada", cancelled: "Cancelada", pending: "Pendiente", assigned: "Asignada",
   active: "Abierta", attention: "Reconocida", closed: "Cerrada", completed: "Completa", incomplete: "Incompleta", low: "Baja", normal: "Normal", high: "Alta", critical: "Crítica",
   panic: "Pánico", silent_panic: "Pánico silencioso", lone_worker_timeout: "Hombre solo sin respuesta", fall_detected: "Posible caída", overspeed: "Exceso de velocidad",
-  geozone: "Geozona", patrol_incomplete: "Ronda incompleta", patrol_not_started: "Ronda no iniciada", asset_not_seen: "Activo no visto", shift_not_started: "Jornada no iniciada",
+  geozone: "Geozona", patrol_incomplete: "Ronda incompleta", patrol_not_started: "Ronda no iniciada", asset_not_seen: "Activo no visto", asset_out_of_zone: "Activo fuera de zona", shift_not_started: "Jornada no iniciada",
 };
 /** Columnas en orden y estados, prioridades y tipos en castellano. */
 export function prepare(kind: string, rows: Rows): Rows {

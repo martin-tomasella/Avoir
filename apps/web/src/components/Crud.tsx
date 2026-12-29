@@ -10,7 +10,7 @@ import { Empty, PageHead } from "./ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
-export type RefKind = "asset" | "client" | "portfolio" | "control_point" | "product" | "form_template" | "group";
+export type RefKind = "asset" | "client" | "portfolio" | "control_point" | "product" | "form_template" | "group" | "geozone";
 export type Refs = Record<RefKind, Map<string, string>>;
 export type Field = {
   key: string;
@@ -36,9 +36,10 @@ const REF_SRC: Record<RefKind, [string, string, (r: Row) => string]> = {
   product: ["product", "id,name", (r) => r.name],
   form_template: ["form_template", "id,name", (r) => r.name],
   group: ["group", "id,name", (r) => r.name],
+  geozone: ["geozone", "id,name", (r) => r.name],
 };
 
-const EMPTY_REFS = (): Refs => ({ asset: new Map(), client: new Map(), portfolio: new Map(), control_point: new Map(), product: new Map(), form_template: new Map(), group: new Map() });
+const EMPTY_REFS = (): Refs => ({ asset: new Map(), client: new Map(), portfolio: new Map(), control_point: new Map(), product: new Map(), form_template: new Map(), group: new Map(), geozone: new Map() });
 
 /** Carga los nombres de las tablas referenciadas (id → nombre). */
 export function useRefs(kinds: RefKind[]): Refs {

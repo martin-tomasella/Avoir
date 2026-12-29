@@ -110,6 +110,7 @@ export const ALARM_LABEL: Record<string, string> = {
   patrol_incomplete: "Ronda incompleta",
   patrol_not_started: "Ronda no iniciada",
   asset_not_seen: "Activo no visto",
+  asset_out_of_zone: "Activo fuera de zona",
   shift_not_started: "Jornada no iniciada",
 };
 
