@@ -16,7 +16,7 @@ select app_ble_report(jsonb_build_array(jsonb_build_object('uid', 'aa:01', 'lat'
 reset role;
 do $$ begin
   assert (select array_agg(description::text) from alarm where type = 'asset_out_of_zone' and status <> 'closed') = array['"Taladro 1" se vio fuera de "Depósito": https://maps.google.com/?q=-34.60500,-58.37950'], 'una sola, con mapa';
-  assert (select string_agg(status::text, ',' order by description) from alarm where type = 'asset_not_seen') = 'closed,active', 'ver el 1 no cierra la del 10';
+  assert (select string_agg(status::text, ',' order by description collate "C") from alarm where type = 'asset_not_seen') = 'closed,active', 'ver el 1 no cierra la del 10';
 end $$;
 set local role authenticated;
 select app_ble_report(jsonb_build_array(jsonb_build_object('uid', 'AA:01', 'lat', -34.605, 'lon', -58.395)));
