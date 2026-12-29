@@ -1,6 +1,7 @@
 -- Dos empresas (A y B) con un administrador y un agente cada una. Lo cargan las pruebas con \ir fixtures.sql.
 create function pg_temp.login(p_user uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true) $$;
+grant execute on function pg_temp.login(uuid) to public;
 insert into auth.users (id) select ('00000000-0000-0000-0000-0000000000' || x)::uuid from unnest(array['a1','a2','b1','b2']) x;
 insert into company (id, name) values ('00000000-0000-0000-0000-00000000000a', 'Empresa A'), ('00000000-0000-0000-0000-00000000000b', 'Empresa B');
 insert into app_user (id, company_id, full_name, role) values
