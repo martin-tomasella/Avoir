@@ -1,8 +1,9 @@
--- 0042 — Permisos que fallan cerrados (planificada como 0026).
+-- 0042 — Permisos que fallan cerrados.
 -- 1) Usuario o empresa inactivos no leen nada (antes solo se cortaba la escritura).
 -- 2) Sin rol, `not (… null …)` daba null y el control no frenaba: ahora se exige `is not true`.
--- 3) `anon` solo ejecuta el seguimiento, la marca y la encuesta, y no toca ninguna tabla propia.
--- 4) Lo que se cree en adelante nace cerrado: cada función nueva necesita su grant explícito.
+-- 3) `anon` solo ejecuta las funciones public_* (seguimiento, marca y encuesta) y no toca ninguna tabla propia.
+-- 4) Un agente de campo no lee las tablas de su empresa: antes veía las posiciones de todos.
+-- 5) Lo que se cree en adelante nace cerrado: cada función nueva necesita su grant explícito.
 
 create or replace function public.current_company_id() returns uuid
 language sql stable security definer set search_path to 'public' as $$
@@ -88,6 +89,16 @@ revoke execute on function public.current_company_id(), public.is_super_admin(),
 
 -- Avisa (sin fallar) por spatial_ref_sys y las vistas de PostGIS: son de supabase_admin.
 revoke all on all tables in schema public from anon;
+
+-- Un agente de campo trabaja por las funciones app_*: no lee las tablas de la empresa (posiciones, chats, clientes…).
+do $$ declare t text; begin
+  for t in select c.relname from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attname = 'company_id' and not a.attisdropped
+            where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname <> 'app_user' loop
+    execute format('create policy sin_agentes on public.%I as restrictive for all to authenticated
+                      using ((select public.current_user_role()) is distinct from ''agent'')', t);
+  end loop;
+end $$;
+
 alter default privileges in schema public revoke all on tables from anon;
 alter default privileges in schema public revoke all on sequences from anon;
 alter default privileges in schema public revoke execute on functions from anon;

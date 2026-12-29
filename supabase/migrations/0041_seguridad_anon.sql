@@ -1,5 +1,5 @@
--- Seguridad 29/12: funciones de usuarios con sesión que no tienen por qué estar abiertas a anon.
--- (Ya aplicada en producción el 29/12; se suma acá para que el repo reconstruya la base.)
+-- 0041 — Seguridad 29/12: funciones de usuarios con sesión que no tienen por qué estar abiertas a anon.
+-- form_receipt, public_* y visit share por token quedan abiertas a propósito (comprobante y seguimiento públicos).
 do $$
 declare f text;
 begin

@@ -20,6 +20,7 @@ do $$ begin
 end $$;
 set local role authenticated;
 select app_ble_report(jsonb_build_array(jsonb_build_object('uid', 'AA:01', 'lat', -34.605, 'lon', -58.395)));
+select pg_temp.login('00000000-0000-0000-0000-0000000000a1');  -- el agente no lee tablas (0042)
 do $$ declare j jsonb := ble_tags_geojson(); begin
   assert jsonb_array_length(j->'features') = 1 and j->'features'->0->'properties'->>'seen_by' = 'Ana Gómez', j::text;
 end $$;

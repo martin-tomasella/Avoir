@@ -1,4 +1,4 @@
--- 0043 — AV-07: el reporte programado puede ser de una persona o de un grupo.
+-- 0050 — AV-07: el reporte programado puede ser de una persona o de un grupo.
 -- Si se borra la persona o el grupo se borra la programación: con "set null" pasaría a mandar los datos de toda la empresa.
 alter table public.report_schedule
   add column asset_id uuid references public.asset on delete cascade,

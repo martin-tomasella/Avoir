@@ -1,4 +1,4 @@
--- 0045 — AV-09: subempresas que heredan la marca del revendedor, marca para la app móvil y remitente de los emails.
+-- 0052 — AV-09: subempresas que heredan la marca del revendedor, marca para la app móvil y remitente de los emails.
 -- parent_id lo asigna solo super_admin (política company_mod).
 alter table public.company add column parent_id uuid references public.company on delete set null,
   add constraint company_parent_distinta check (parent_id <> id);
