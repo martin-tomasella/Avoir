@@ -33,6 +33,7 @@ export function MeProvider({ userId, children }: { userId: string; children: Rea
 export function errText(e: { message: string; code?: string } | null | undefined): string | null {
   if (!e) return null;
   if (e.code === "42501" || /row-level security|permission denied/i.test(e.message)) return "No tenés permiso para esta acción.";
+  if (e.code === "23514") return "Hay un dato que no corresponde. Revisá los valores y probá de nuevo.";
   if (e.code === "23505") return "Ya existe un registro con esos datos.";
   return e.message;
 }

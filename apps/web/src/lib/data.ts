@@ -93,9 +93,12 @@ export async function fetchOpenAlarms(): Promise<{ byAsset: Map<string, string>;
   const { data, error } = await supabase.from("alarm").select("asset_id,type").neq("status", "closed");
   if (error) throw error;
   const m = new Map<string, string>();
-  for (const r of data ?? []) if (r.asset_id && m.get(r.asset_id) !== "panic") m.set(r.asset_id, r.type);
+  for (const r of data ?? []) if (r.asset_id && !URGENT_ALARMS.includes(m.get(r.asset_id) ?? "")) m.set(r.asset_id, r.type);
   return { byAsset: m, total: data?.length ?? 0 };
 }
+
+/** Con vida en juego: suenan en la web y van arriba de todo. */
+export const URGENT_ALARMS = ["panic", "silent_panic", "lone_worker_timeout", "fall_detected"];
 
 export const ALARM_LABEL: Record<string, string> = {
   panic: "Pánico",
