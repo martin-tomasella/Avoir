@@ -51,7 +51,7 @@ async function email(a: Aviso): Promise<Res> {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `avoir-aviso-${a.id}` },
     body: JSON.stringify({
       from: from(a.marca), to: [a.email], subject: `${a.titulo} · ${a.empresa}`,
-      html: `<h2>${esc(a.titulo)}</h2><p>${detalle}</p><p>${esc(a.hora)} · ${esc(a.empresa)}</p>${a.url ? `<p><a href="${esc(a.url)}">Abrir en ${esc(a.marca ?? "Avoir")}</a></p>` : ""}`,
+      html: `<h2>${esc(a.titulo)}</h2><p>${detalle}</p><p>${esc(a.hora)} · ${esc(a.empresa)}</p>${a.url ? `<p><a href="${esc(a.url)}">Ver detalle</a></p>` : ""}`,
     }),
   });
   const b = await r.json().catch(() => null);
