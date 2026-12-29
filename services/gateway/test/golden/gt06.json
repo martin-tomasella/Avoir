@@ -1,0 +1,162 @@
+[
+ {
+  "def": "gt06",
+  "transport": "tcp",
+  "name": "login con ACK",
+  "input": {
+   "hex": "78780d0103590000000000010001ab7c0d0a"
+  },
+  "session": {},
+  "expect": {
+   "messages": [],
+   "ack": "787805010001d9dc0d0a",
+   "identifier": "359000000000001"
+  }
+ },
+ {
+  "def": "gt06",
+  "transport": "tcp",
+  "name": "posición con sesión",
+  "input": {
+   "hex": "78781f121a0c050c2313c903b651400643746028185a02d207123400abcd000211740d0a"
+  },
+  "session": {
+   "identifier": "359000000000001"
+  },
+  "expect": {
+   "messages": [
+    {
+     "kind": "position",
+     "ts": "2026-12-05T12:35:19.000Z",
+     "satellites": 9,
+     "lat": -34.6,
+     "lon": -58.38,
+     "speed": 40,
+     "heading": 90,
+     "attributes": {
+      "fix": true
+     }
+    }
+   ],
+   "ack": null,
+   "identifier": "359000000000001"
+  }
+ },
+ {
+  "def": "gt06",
+  "transport": "tcp",
+  "name": "posición sin login",
+  "input": {
+   "hex": "78781f121a0c050c2313c903b651400643746028185a02d207123400abcd000211740d0a"
+  },
+  "session": {},
+  "expect": {
+   "messages": [
+    {
+     "kind": "position",
+     "ts": "2026-12-05T12:35:19.000Z",
+     "satellites": 9,
+     "lat": -34.6,
+     "lon": -58.38,
+     "speed": 40,
+     "heading": 90,
+     "attributes": {
+      "fix": true
+     }
+    }
+   ],
+   "ack": null,
+   "identifier": null
+  }
+ },
+ {
+  "def": "gt06",
+  "transport": "tcp",
+  "name": "heartbeat con ACK",
+  "input": {
+   "hex": "78780a1346060400020003a97d0d0a"
+  },
+  "session": {
+   "identifier": "359000000000001"
+  },
+  "expect": {
+   "messages": [],
+   "ack": "787805130003cae30d0a",
+   "identifier": "359000000000001"
+  }
+ },
+ {
+  "def": "gt06",
+  "transport": "tcp",
+  "name": "alarma SOS: posición + pánico",
+  "input": {
+   "hex": "787825161a0c050c2313c903b651400643746028185a0902d207123400abcd460604010200043d770d0a"
+  },
+  "session": {
+   "identifier": "359000000000001"
+  },
+  "expect": {
+   "messages": [
+    {
+     "kind": "position",
+     "ts": "2026-12-05T12:35:19.000Z",
+     "lat": -34.6,
+     "lon": -58.38,
+     "speed": 40
+    },
+    {
+     "kind": "event",
+     "type": "panic",
+     "ts": "2026-12-05T12:35:19.000Z",
+     "lat": -34.6,
+     "lon": -58.38,
+     "payload": {
+      "speed": 40
+     }
+    }
+   ],
+   "ack": "78780516000487e10d0a",
+   "identifier": "359000000000001"
+  }
+ },
+ {
+  "def": "gt06",
+  "transport": "tcp",
+  "name": "CRC inválido",
+  "input": {
+   "hex": "78780d0103590000000000010001ab7d0d0a"
+  },
+  "session": {},
+  "expect": {
+   "error": "checksum"
+  }
+ },
+ {
+  "def": "gt06",
+  "transport": "tcp",
+  "name": "protocolo desconocido 0x8a",
+  "input": {
+   "hex": "7878058a0005bab20d0a"
+  },
+  "session": {
+   "identifier": "359000000000001"
+  },
+  "expect": {
+   "messages": [],
+   "ack": null,
+   "identifier": "359000000000001"
+  }
+ },
+ {
+  "def": "gt06",
+  "transport": "tcp",
+  "name": "trama corta",
+  "input": {
+   "hex": "78780d01"
+  },
+  "session": {},
+  "expect": {
+   "error": "out_of_range"
+  }
+ }
+]

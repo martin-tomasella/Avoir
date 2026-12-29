@@ -1,0 +1,44 @@
+{
+  "encoding": "binary",
+  "framing": { "type": "length", "start": "7878", "len_at": 2, "len_type": "u1", "len_add": 5, "end": "0d0a" },
+  "checksum": { "type": "crc16_x25", "from": 2, "to": -4, "at": -4 },
+  "match": { "at": 3, "type": "u1" },
+  "messages": [
+    { "when": 1,
+      "fields": [
+        { "name": "_imei", "at": 4, "type": "bcd", "len": 8, "digits": 15 },
+        { "name": "_serial", "at": -6, "type": "u2be" }
+      ],
+      "session": { "set_identifier": "_imei" },
+      "ack": { "hex": ["78780501", { "field": "_serial", "type": "u2be" }, { "crc16_x25": 2 }, "0d0a"] } },
+    { "when": 18,
+      "fields": [
+        { "name": "ts", "at": 4, "type": "hex", "len": 6, "ops": [{ "datetime": "YYMMDDhhmmss", "hex": true }] },
+        { "name": "satellites", "at": 10, "type": "u1", "ops": [{ "mask": 15 }] },
+        { "name": "_north", "at": 20, "type": "u2be", "ops": [{ "bit": 10 }] },
+        { "name": "_west", "at": 20, "type": "u2be", "ops": [{ "bit": 11 }] },
+        { "name": "lat", "at": 11, "type": "u4be", "ops": [{ "mul": 5.555555555555556e-7 }, { "neg_if": { "field": "_north", "eq": 0 } }] },
+        { "name": "lon", "at": 15, "type": "u4be", "ops": [{ "mul": 5.555555555555556e-7 }, { "neg_if": { "field": "_west", "eq": 1 } }] },
+        { "name": "speed", "at": 19, "type": "u1" },
+        { "name": "heading", "at": 20, "type": "u2be", "ops": [{ "mask": 1023 }] },
+        { "name": "fix", "at": 20, "type": "u2be", "ops": [{ "bit": 12 }, { "enum": { "1": true, "0": false } }] }
+      ],
+      "emit": { "kind": "position" } },
+    { "when": 19,
+      "fields": [{ "name": "_serial", "at": -6, "type": "u2be" }],
+      "ack": { "hex": ["78780513", { "field": "_serial", "type": "u2be" }, { "crc16_x25": 2 }, "0d0a"] } },
+    { "when": 22,
+      "fields": [
+        { "name": "ts", "at": 4, "type": "hex", "len": 6, "ops": [{ "datetime": "YYMMDDhhmmss", "hex": true }] },
+        { "name": "_north", "at": 20, "type": "u2be", "ops": [{ "bit": 10 }] },
+        { "name": "_west", "at": 20, "type": "u2be", "ops": [{ "bit": 11 }] },
+        { "name": "lat", "at": 11, "type": "u4be", "ops": [{ "mul": 5.555555555555556e-7 }, { "neg_if": { "field": "_north", "eq": 0 } }] },
+        { "name": "lon", "at": 15, "type": "u4be", "ops": [{ "mul": 5.555555555555556e-7 }, { "neg_if": { "field": "_west", "eq": 1 } }] },
+        { "name": "speed", "at": 19, "type": "u1" },
+        { "name": "type", "at": 34, "type": "u1", "ops": [{ "enum": { "1": "panic", "_": null } }] },
+        { "name": "_serial", "at": -6, "type": "u2be" }
+      ],
+      "emit": [{ "kind": "position" }, { "kind": "event" }],
+      "ack": { "hex": ["78780516", { "field": "_serial", "type": "u2be" }, { "crc16_x25": 2 }, "0d0a"] } }
+  ]
+}

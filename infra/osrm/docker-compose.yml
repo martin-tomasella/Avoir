@@ -1,0 +1,39 @@
+# NC-04 — OSRM propio (Argentina). El mapa llega ya procesado desde el release "osrm-argentina" (workflow osrm.yml):
+# el VPS no lo procesa, así que no necesita los ~6 GB de RAM que pide ese paso. Servirlo desde disco usa ~20 MB de RAM (medido) y ~7 GB de disco.
+# En EasyPanel: servicio "Compose" con este archivo; dominio al servicio osrm, puerto 5000.
+services:
+  mapa: # baja el mapa y, una vez por día, mira si hay uno nuevo. Conserva el vigente y el anterior.
+    image: alpine:3.21
+    volumes: [osrm-data:/data]
+    environment: { BASE: "https://github.com/martin-tomasella/Avoir/releases/download/osrm-argentina" }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add -q zstd tar
+        while true; do
+          v=$$(wget -qO- $$BASE/version.txt | tr -cd '0-9-')
+          if [ -n "$$v" ] && [ "$$v" != "$$(cat /data/current 2>/dev/null)" ]; then
+            slot=a; [ "$$(cat /data/slot 2>/dev/null)" = a ] && slot=b
+            mkdir -p /data/$$slot && wget -qO- $$BASE/argentina.tar.zst | zstd -dc | tar x --overwrite -C /data/$$slot &&
+            [ -f /data/$$slot/map.osrm.mldgr ] && echo $$slot > /data/slot && echo "$$v" > /data/current && echo "mapa $$v listo en $$slot"
+          fi
+          sleep 86400
+        done
+    restart: unless-stopped
+  osrm: # sirve el mapa vigente y se reinicia solo (segundos) cuando cambia
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    volumes: ["osrm-data:/data:ro"]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until [ -f /data/current ]; do echo "esperando el mapa"; sleep 15; done
+        while true; do
+          v=$$(cat /data/current)
+          osrm-routed --algorithm mld --mmap --max-table-size 200 "/data/$$(cat /data/slot)/map.osrm" & p=$$!
+          while kill -0 $$p 2>/dev/null && [ "$$(cat /data/current)" = "$$v" ]; do sleep 60; done
+          kill $$p 2>/dev/null; wait $$p
+        done
+    ports: ["5000"]
+    restart: unless-stopped
+volumes:
+  osrm-data:

@@ -11,6 +11,8 @@ out/
 .env
 .env.*
 !.env.example
+# Solo valores públicos del build web (URL y clave publishable de Supabase, URL del colector).
+!apps/web/.env.production
 *.pem
 *.key
 # flutter

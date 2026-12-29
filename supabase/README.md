@@ -28,3 +28,21 @@ Avisos restantes, triados:
   canales de Realtime (posiciones/alarmas).
 - Seed de un tenant demo + primer usuario admin para validar RLS punta a punta.
 - Generar tipos TypeScript para el front.
+
+## Pruebas
+`supabase/tests/run.sh` corre las migraciones desde cero en una base descartable y después `tests/*.test.sql`
+(RLS incluida). Lo corre el workflow `db` en cada PR.
+
+## Avisos (NC-01)
+`private.notify()` encola → `notify-dispatch` envía → historial en `notification`. Secretos de Edge Functions:
+
+| Secreto | Para qué |
+|---|---|
+| `WA_PHONE_ID`, `WA_TOKEN` | Enviar por WhatsApp Cloud API |
+| `WA_TEST_TEMPLATE=hello_world` | Solo con el número de prueba de Meta. Quitarlo al aprobar las plantillas |
+| `WA_VERIFY_TOKEN`, `WA_APP_SECRET` | Webhook de estados: `/functions/v1/whatsapp-status`, campo `messages` |
+| `RESEND_API_KEY`, `NOTIFY_FROM` | Email. Sin dominio verificado, Resend solo entrega al dueño de la cuenta |
+
+Plantillas a aprobar en Meta (idioma `es_AR`, categoría utilidad), todas con el mismo cuerpo de 4 variables
+(1 título, 2 detalle, 3 hora, 4 empresa): `alarma_iot`, `normalizacion_iot`, `panico`, `llegada`, `vencimiento`, `reporte_listo`, y para clientes finales `visita_en_camino`, `visita_llego`, `visita_encuesta`.
+Ejemplo: `Aviso de Avoir: {{1}}. Detalle: {{2}}. Hora: {{3}}. Empresa: {{4}}. Revisalo en el panel.`

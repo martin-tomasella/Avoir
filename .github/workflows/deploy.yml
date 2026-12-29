@@ -1,0 +1,24 @@
+# Despliegue automático en EasyPanel al pushear a piloto.
+# Secrets (Settings → Secrets and variables → Actions), cada uno la URL de
+# "Activación de implementación" del servicio, con https://z8ixjp.easypanel.host
+# en lugar de http://<ip>:3000:
+#   EASYPANEL_WEB_HOOK, EASYPANEL_COLLECTOR_HOOK
+# ponytail: redespliega ambos servicios ante cualquier cambio en cualquiera; separar por ruta si el build pesa.
+name: deploy
+on:
+  push:
+    branches: [piloto]
+    paths: ["apps/web/**", "services/gateway/**"]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disparar despliegues
+        env:
+          WEB: ${{ secrets.EASYPANEL_WEB_HOOK }}
+          COL: ${{ secrets.EASYPANEL_COLLECTOR_HOOK }}
+        run: |
+          for u in "$WEB" "$COL"; do
+            [ -z "$u" ] && { echo "Falta un secret de despliegue"; continue; }
+            curl -fsS -X POST "$u"; echo
+          done
