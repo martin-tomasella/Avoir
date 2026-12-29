@@ -1,15 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Footprints, Printer, Tag as TagIcon } from "lucide-react";
+import { Printer, Tag as TagIcon } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "../lib/supabase";
 import { canConfig, errText, useMe } from "../lib/me";
-import { Empty, PageHead } from "../components/ui";
-import { db, fmtDateTime, useRefs } from "../components/Crud";
+import { PageHead } from "../components/ui";
+import { db, fmtDate, fmtDateTime, useRefs } from "../components/Crud";
 
 type Patrol = { id: string; name: string; points: string[]; frequency_min: number; tolerance_min: number; start_time: string; end_time: string; asset_id: string | null; active: boolean };
 type Point = { id: string; name: string; tag_uid: string | null };
 type Run = { id: string; patrol_id: string; asset_id: string | null; started_at: string; finished_at: string | null; status: string };
-type Comp = { patrol_id: string; name: string; runs: number; completed: number; checks: number; expected_checks: number };
+type Rep = { resumen: { ronda: string; persona: string; corridas: number; completas: number; marcados: number; esperados: number }[]; salteados: { punto: string; veces: number }[]; novedades: { ts: string; punto: string; persona: string | null; nota: string }[] };
+const isoDay = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
 const RUN: Record<string, string> = { in_progress: "En curso", completed: "Completa", incomplete: "Incompleta" };
 const newTag = () => crypto.getRandomValues(new Uint32Array(2)).reduce((s, n) => s + n.toString(36), "").toUpperCase().slice(0, 10);
 
@@ -21,7 +22,9 @@ export default function PatrolsScreen() {
   const [patrols, setPatrols] = useState<Patrol[]>([]);
   const [points, setPoints] = useState<Point[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
-  const [comp, setComp] = useState<Comp[]>([]);
+  const [rep, setRep] = useState<Rep | null>(null);
+  const [report, setReport] = useState(false);
+  const [range, setRange] = useState({ from: isoDay(new Date(Date.now() - 6 * 864e5)), to: isoDay(new Date()) });
   const [err, setErr] = useState<string | null>(null);
   const [labels, setLabels] = useState<{ name: string; tag: string; svg: string }[] | null>(null);
   const [f, setF] = useState({ name: "", points: [] as string[], frequency_min: 120, tolerance_min: 30, start_time: "00:00", end_time: "23:59", asset_id: "" });
@@ -30,10 +33,12 @@ export default function PatrolsScreen() {
     db.from("patrol").select("*").order("name").then(({ data }: { data: Patrol[] | null }) => setPatrols(data ?? []));
     db.from("control_point").select("id,name,tag_uid").order("name").then(({ data }: { data: Point[] | null }) => setPoints(data ?? []));
     db.from("patrol_run").select("*").order("started_at", { ascending: false }).limit(30).then(({ data }: { data: Run[] | null }) => setRuns(data ?? []));
-    supabase.rpc("patrol_compliance", { p_from: new Date(Date.now() - 7 * 864e5).toISOString(), p_to: new Date().toISOString() })
-      .then(({ data }) => setComp((data ?? []) as Comp[]));
   }
   useEffect(load, []);
+  useEffect(() => {
+    supabase.rpc("patrol_report" as never, { p_from: `${range.from}T00:00:00-03:00`, p_to: new Date(Date.parse(`${range.to}T00:00:00-03:00`) + 864e5).toISOString() } as never)
+      .then(({ data, error }) => { setRep(data as Rep | null); if (error) setErr(errText(error)); });
+  }, [range]);
   const pname = (id: string) => points.find((p) => p.id === id)?.name ?? "?";
 
   async function create(e: FormEvent) {
@@ -73,22 +78,30 @@ export default function PatrolsScreen() {
     </div>
   );
 
+  if (report && rep) return (
+    <div className="page">
+      <div className="no-print"><button className="btn" onClick={() => setReport(false)}>Volver</button></div>
+      <h1>Cumplimiento de rondas</h1>
+      <p>Del {fmtDate(range.from)} al {fmtDate(range.to)}</p>
+      <Compliance rep={rep} />
+    </div>
+  );
+
   return (
     <div className="page narrow">
       <PageHead title="Rondas" sub="Recorridos de control: el vigilador marca cada punto con su teléfono (QR o NFC). El sistema valida que esté en el lugar y avisa si se saltea un punto, si la ronda no se inicia a tiempo o si queda incompleta." />
       {err && <div className="inline-err" role="alert">{err}</div>}
 
       <section className="card">
-        <h2>Cumplimiento de los últimos 7 días</h2>
-        {comp.length ? (
-          <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>Ronda</th><th className="r">Corridas</th><th className="r">Completas</th><th className="r">Puntos marcados</th><th className="r">Cumplimiento</th></tr></thead>
-            <tbody>{comp.map((c) => (
-              <tr key={c.patrol_id}><td>{c.name}</td><td className="r">{c.runs}</td><td className="r">{c.completed}</td>
-                <td className="r">{c.checks} / {c.expected_checks}</td>
-                <td className="r"><b>{c.expected_checks ? Math.round((100 * c.checks) / c.expected_checks) : 0}%</b></td></tr>))}
-            </tbody></table></div>
-        ) : <Empty icon={Footprints} title="Todavía no hay rondas">Creá la primera abajo eligiendo los puntos de control en orden.</Empty>}
+        <div className="toolbar" style={{ justifyContent: "space-between" }}>
+          <h2>Cumplimiento</h2>
+          <div className="toolbar no-print">
+            <label className="field">Desde<input type="date" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} /></label>
+            <label className="field">Hasta<input type="date" value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} /></label>
+            {!!rep?.resumen.length && <button className="btn" onClick={() => { setReport(true); setTimeout(() => window.print(), 300); }}><Printer size={14} /> PDF</button>}
+          </div>
+        </div>
+        {rep?.resumen.length ? <Compliance rep={rep} /> : <p className="hint">{patrols.length ? "Sin rondas terminadas en ese período." : "Creá la primera ronda abajo eligiendo los puntos de control en orden."}</p>}
       </section>
 
       <section className="card">
@@ -147,5 +160,21 @@ export default function PatrolsScreen() {
         ) : <p className="hint">Sin corridas todavía.</p>}
       </section>
     </div>
+  );
+}
+
+function Compliance({ rep }: { rep: Rep }) {
+  return (
+    <>
+      <div className="tbl-wrap"><table className="tbl">
+        <thead><tr><th>Ronda</th><th>Persona</th><th className="r">Corridas</th><th className="r">Completas</th><th className="r">Puntos</th><th className="r">Cumplimiento</th></tr></thead>
+        <tbody>{rep.resumen.map((c) => (
+          <tr key={c.ronda + c.persona}><td>{c.ronda}</td><td>{c.persona}</td><td className="num r">{c.corridas}</td><td className="num r">{c.completas}</td>
+            <td className="num r">{c.marcados} de {c.esperados}</td><td className="num r"><b>{Math.round((100 * c.marcados) / c.esperados)} %</b></td></tr>))}
+        </tbody></table></div>
+      {rep.salteados.length > 0 && <p><b>Puntos salteados:</b> {rep.salteados.map((s) => `${s.punto} (${s.veces})`).join(", ")}</p>}
+      {rep.novedades.length > 0 && <><h3>Novedades</h3>
+        <ul>{rep.novedades.map((n, i) => <li key={i}><span className="num">{fmtDateTime(n.ts)}</span> · <b>{n.punto}</b>: {n.nota}{n.persona ? ` (${n.persona})` : ""}</li>)}</ul></>}
+    </>
   );
 }
