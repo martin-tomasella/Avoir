@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "./supabase";
-import { buildFleet, fetchDevices, fetchLiveAssets, fetchOpenAlarms, type Device, type FleetAsset, type LiveAsset } from "./data";
+import { URGENT_ALARMS, buildFleet, fetchDevices, fetchLiveAssets, fetchOpenAlarms, type Device, type FleetAsset, type LiveAsset } from "./data";
 
 export type RtStatus = "connecting" | "live" | "down";
 
@@ -68,7 +68,7 @@ export function FleetProvider({ children }: { children: ReactNode }) {
       .channel("fleet")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "device" }, soon)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "alarm" }, (p) => {
-        if ((p.new as { type?: string }).type === "panic") beep();
+        if (URGENT_ALARMS.includes((p.new as { type?: string }).type ?? "")) beep();
         soon();
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "alarm" }, soon)

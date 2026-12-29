@@ -48,7 +48,7 @@ class _LonePromptState extends State<LonePrompt> {
       builder: (context, _, _) {
         final l = _lone();
         final state = l['state'] as String?;
-        final show = state == 'prompt' || state == 'fall';
+        final show = state == 'prompt' || state == 'pre' || state == 'fall';
         _sync(show);
         if (!show) return const SizedBox.shrink();
         final fall = state == 'fall';
@@ -67,7 +67,9 @@ class _LonePromptState extends State<LonePrompt> {
                   Text(
                     fall
                         ? 'Detectamos un golpe y que no te movés. Si no confirmás en un minuto avisamos a tu supervisor.'
-                        : 'Es el control de hombre solo. Si no confirmás en unos minutos avisamos a tu supervisor.',
+                        : state == 'pre'
+                            ? 'Todavía no confirmaste. En menos de 3 minutos avisamos a tu supervisor.'
+                            : 'Es el control de hombre solo. Si no confirmás en unos minutos avisamos a tu supervisor.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: C.muted),
                   ),
@@ -128,6 +130,16 @@ class SafetyPage extends StatelessWidget {
             const Section('Pánico silencioso'),
             const Text('Avisa a tu supervisor sin hacer ruido ni mostrar nada en pantalla. Mantené apretado 2 segundos.',
                 style: TextStyle(color: C.muted)),
+            if (active)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Con el teléfono bloqueado: apretá 3 veces seguidas el botón de encendido.', style: TextStyle(color: C.muted)),
+              ),
+            if ((l['pending'] as num? ?? 0) > 0)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Hay un aviso esperando señal. Se envía solo.', style: TextStyle(color: C.alarm)),
+              ),
             const SizedBox(height: 12),
             const _HoldButton(),
           ]);

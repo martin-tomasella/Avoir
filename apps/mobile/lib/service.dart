@@ -88,11 +88,20 @@ class AvoirTask extends TaskHandler {
     _tracker = Tracker(_outbox);
     _panic = PanicSender(_api, _outbox);
     _panic.state.addListener(_push);
-    _lone = LoneWorker(_call, (text) {
-      unawaited(FlutterForegroundTask.updateService(notificationText: text));
-      FlutterForegroundTask.launchApp();
+    await _prefs.setString('lone_alert', ''); // si el proceso murió sonando, arranca en silencio
+    _lone = LoneWorker(_call, (level, text) {
+      unawaited(_prefs.setString('lone_alert', level)); // AvoirApp.kt lo escucha: sonido y vibración
+      if (text == null) {
+        _notified = null; // vuelve el texto de seguimiento
+      } else {
+        unawaited(FlutterForegroundTask.updateService(notificationText: text));
+        FlutterForegroundTask.wakeUpScreen();
+        FlutterForegroundTask.launchApp();
+      }
       _push();
-    });
+    },
+        queue: (jsonDecode(_prefs.getString('lone_queue') ?? '[]') as List).cast<Map<String, Object?>>(),
+        save: (q) => unawaited(_prefs.setString('lone_queue', jsonEncode(q))));
     _ble = BleScanner(_call);
     _outbox.pending.addListener(_push);
     _ready = true;
@@ -118,12 +127,24 @@ class AvoirTask extends TaskHandler {
         ..lat = _tracker.lastPos?.latitude
         ..lon = _tracker.lastPos?.longitude;
       final before = _lone.state;
+      await _powerButton();
       await _lone.tick(DateTime.now().toUtc());
       if (before != _lone.state) _push();
       if (_ticks % 3 == 0) await _flushForms(); // 30 s
       unawaited(_outbox.flush());
     }
     await _evaluate();
+  }
+
+  /// Pánico discreto: AvoirApp.kt anota tres pulsaciones seguidas del botón de encendido.
+  /// Vale solo con hombre solo activo, para no disparar por jugar con la pantalla.
+  Future<void> _powerButton() async {
+    await _prefs.reload();
+    final at = _prefs.getInt('power_panic_at');
+    if (at == null) return;
+    await _prefs.remove('power_panic_at');
+    final t = DateTime.fromMillisecondsSinceEpoch(at, isUtc: true);
+    if (_lone.active && DateTime.now().toUtc().difference(t) < const Duration(minutes: 5)) await _lone.silentPanic(t);
   }
 
   // ── Formularios offline: se guardan y se reintentan; client_id hace el envío idempotente.
@@ -238,11 +259,10 @@ class AvoirTask extends TaskHandler {
         FlutterForegroundTask.sendDataToMain(jsonEncode({'rpc_id': c['id'], 'result': r}));
         return;
       case 'lone_ok':
-        await _lone.ok();
-        _notified = null; // vuelve el texto de seguimiento
+        await _lone.ok(DateTime.now().toUtc());
         await _evaluate();
       case 'silent_panic':
-        await _lone.silentPanic();
+        await _lone.silentPanic(DateTime.now().toUtc());
       case 'panic':
         final p = await _tracker.bestPosition();
         await _panic.send(lat: p?.latitude, lon: p?.longitude);
@@ -288,7 +308,7 @@ class AvoirTask extends TaskHandler {
             : on
                 ? 'En horario: siguiendo tu ubicación${next == null ? '' : ' hasta ${_hhmm(next.toLocal())}'}'
                 : 'Fuera de horario: sin seguimiento${next == null ? '' : ' (vuelve ${_hhmm(next.toLocal())})'}';
-    if (text != _notified) {
+    if (text != _notified && !_lone.asking) {
       _notified = text;
       unawaited(FlutterForegroundTask.updateService(notificationText: text));
     }
