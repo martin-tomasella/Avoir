@@ -15,11 +15,12 @@ export type Refs = Record<RefKind, Map<string, string>>;
 export type Field = {
   key: string;
   label: string;
-  type: "text" | "textarea" | "number" | "select" | "date" | "datetime" | "ref" | "bool" | "color";
+  type: "text" | "textarea" | "number" | "select" | "date" | "datetime" | "ref" | "bool" | "color" | "time" | "multi";
   required?: boolean;
   options?: [string, string][];
   ref?: RefKind;
   placeholder?: string;
+  pattern?: string;
 };
 export type Col = { label: string; render: (r: Row, refs: Refs) => ReactNode; num?: boolean; r?: boolean };
 
@@ -68,12 +69,14 @@ function toInput(f: Field, v: unknown): string | boolean {
     const d = new Date(v as string);
     return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
-  return String(v);
+  if (f.type === "time") return String(v).slice(0, 5);
+  return String(v); // multi: "a,b"
 }
 
 /** Valor del input → valor para la DB. */
 function fromInput(f: Field, v: string | boolean): unknown {
   if (f.type === "bool") return !!v;
+  if (f.type === "multi") return v ? (v as string).split(",") : [];
   if (v === "") return null;
   if (f.type === "number") return Number(v);
   if (f.type === "datetime") return new Date(v as string).toISOString();
@@ -220,6 +223,16 @@ function FieldInput({ f, value, onChange, refs }: { f: Field; value: unknown; on
   const v = value as string;
   if (f.type === "bool")
     return <label className="chk"><input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} /> {f.label}</label>;
+  if (f.type === "multi") {
+    const on = v ? v.split(",") : [];
+    return (
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}><legend>{f.label}</legend>
+        {(f.options ?? []).map(([k, l]) => (
+          <label key={k} className="chk"><input type="checkbox" checked={on.includes(k)}
+            onChange={(e) => onChange((e.target.checked ? [...on, k] : on.filter((x) => x !== k)).join())} /> {l}</label>))}
+      </fieldset>
+    );
+  }
   if (f.type === "textarea")
     return <label className="field">{label}<textarea value={v} onChange={(e) => onChange(e.target.value)} rows={3} maxLength={2000} placeholder={f.placeholder} /></label>;
   if (f.type === "select" || f.type === "ref") {
@@ -233,11 +246,11 @@ function FieldInput({ f, value, onChange, refs }: { f: Field; value: unknown; on
       </label>
     );
   }
-  const type = f.type === "datetime" ? "datetime-local" : f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "color" ? "color" : "text";
+  const type = f.type === "datetime" ? "datetime-local" : f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "color" || f.type === "time" ? f.type : "text";
   return (
     <label className="field">{label}
       <input type={type} step={f.type === "number" ? "any" : undefined} value={v} onChange={(e) => onChange(e.target.value)}
-             required={f.required} maxLength={type === "text" ? 200 : undefined} placeholder={f.placeholder} />
+             required={f.required} maxLength={type === "text" ? 200 : undefined} placeholder={f.placeholder} pattern={f.pattern} title={f.pattern && f.placeholder ? `Ejemplo: ${f.placeholder}` : undefined} />
     </label>
   );
 }

@@ -4,7 +4,7 @@ import {
   Map as MapIcon, Siren, Route as RouteIcon, ListChecks, ClipboardList, Truck, Hexagon, MapPin,
   CalendarClock, Users, Activity, LogOut, Sun, Moon, PanelLeftClose, PanelLeftOpen, Menu, type LucideIcon,
   Tags, UserCheck, MessageSquare, Building2, CalendarCheck, Package, ShoppingCart, TrendingUp, BarChart3, Plug,
-  ShieldAlert, Footprints, Navigation, CalendarClock as CalendarRepeat, Bluetooth, Palette,
+  ShieldAlert, Footprints, Navigation, CalendarClock as CalendarRepeat, Bluetooth, Palette, BellRing,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { FleetProvider, useFleet } from "../lib/fleet";
@@ -39,6 +39,7 @@ const PatrolsScreen = lazy(() => import("../screens/PatrolsScreen"));
 const RoutesScreen = lazy(() => import("../screens/RoutesScreen"));
 const ReportSchedulesScreen = lazy(() => import("../screens/ReportSchedulesScreen"));
 const BleScreen = lazy(() => import("../screens/BleScreen"));
+const AvisosScreen = lazy(() => import("../screens/AvisosScreen"));
 const BrandingScreen = lazy(() => import("../screens/BrandingScreen"));
 const ReceiptScreen = lazy(() => import("../screens/ReceiptScreen"));
 
@@ -77,6 +78,7 @@ const NAV: { grp: string; items: Item[] }[] = [
     { k: "tipos", label: "Tipos de tarea", icon: Tags },
     { k: "jornadas", label: "Jornadas", icon: CalendarClock },
     { k: "usuarios", label: "Usuarios", icon: Users },
+    { k: "avisos", label: "Avisos", icon: BellRing },
     { k: "integraciones", label: "Integraciones", icon: Plug },
     { k: "beacons", label: "Activos con beacon", icon: Bluetooth },
     { k: "marca", label: "Marca", icon: Palette },
@@ -170,6 +172,7 @@ function Frame({ session }: { session: Session }) {
             : item.k === "oportunidades" ? <OpportunitiesScreen />
             : item.k === "reportes" ? <ReportsScreen />
             : item.k === "tipos" ? <TaskTypesScreen />
+            : item.k === "avisos" ? <AvisosScreen />
             : item.k === "integraciones" ? <IntegrationsScreen />
             : item.k === "hombre-solo" ? <LoneWorkerScreen />
             : item.k === "rondas" ? <PatrolsScreen />
