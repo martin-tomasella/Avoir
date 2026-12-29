@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
+import { useBrand } from "../lib/brand";
 import { Logo } from "../components/Shell";
 
 /** Paso obligatorio al entrar desde un link de invitación o de recuperación. */
@@ -8,6 +9,7 @@ export function SetPassword({ email, onDone }: { email: string; onDone: () => vo
   const [again, setAgain] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const brand = useBrand(true);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +26,7 @@ export function SetPassword({ email, onDone }: { email: string; onDone: () => vo
   return (
     <div className="login">
       <form className="login-box" onSubmit={submit}>
-        <div className="login-brand"><Logo /><b>Avoir</b></div>
+        <div className="login-brand"><Logo brand={brand} /><b>{brand.name || "Avoir"}</b></div>
         <h1>Definí tu contraseña</h1>
         <p className="sub">La vas a usar para ingresar como <b>{email}</b>.</p>
         <label htmlFor="np">Contraseña nueva</label>

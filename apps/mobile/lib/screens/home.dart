@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../brand.dart';
 import '../bridge.dart';
 import '../collector.dart' show PanicState;
 import '../field.dart';
@@ -120,8 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('AVOIR // CAMPO',
-                        style: TextStyle(fontFamily: hud, fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
+                    const BrandTitle(28),
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       tracking

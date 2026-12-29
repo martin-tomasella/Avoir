@@ -6,6 +6,7 @@ import {
   Tags, UserCheck, MessageSquare, Building2, CalendarCheck, Package, ShoppingCart, TrendingUp, BarChart3, Plug,
   ShieldAlert, Footprints, Navigation, CalendarClock as CalendarRepeat, Bluetooth, Palette, BellRing, Sparkles,
 } from "lucide-react";
+import { useBrand, type Brand } from "../lib/brand";
 import { supabase } from "../lib/supabase";
 import { FleetProvider, useFleet } from "../lib/fleet";
 import { useRoute, href } from "../lib/route";
@@ -45,7 +46,6 @@ const BrandingScreen = lazy(() => import("../screens/BrandingScreen"));
 const ReceiptScreen = lazy(() => import("../screens/ReceiptScreen"));
 
 type Item = { k: string; label: string; icon: LucideIcon };
-type Brand = { name?: string; logo_url?: string; accent?: string };
 const NAV: { grp: string; items: Item[] }[] = [
   { grp: "Operación", items: [
     { k: "mapa", label: "Mapa en vivo", icon: MapIcon },
@@ -106,14 +106,12 @@ function Frame({ session }: { session: Session }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("avoir.nav") === "min");
   const [drawer, setDrawer] = useState(false);
   const [company, setCompany] = useState("");
-  const [brand, setBrand] = useState<Brand>({});
+  const brand = useBrand(true);
   const item = ITEMS.find((i) => i.k === route.screen) ?? ITEMS[0];
 
   useEffect(() => {
-    supabase.from("company").select("name,settings").limit(1).maybeSingle().then(({ data }) => {
+    supabase.from("company").select("name").limit(1).maybeSingle().then(({ data }) => {
       if (data?.name) setCompany(data.name);
-      const b = (data?.settings as { branding?: Brand } | null)?.branding;
-      if (b) { setBrand(b); if (b.accent) document.documentElement.style.setProperty("--accent", b.accent); }
     });
   }, []);
   useEffect(() => setDrawer(false), [route.screen]);
@@ -129,7 +127,7 @@ function Frame({ session }: { session: Session }) {
       <a className="skip" href="#main">Ir al contenido</a>
       <aside className="side" aria-label="Navegación principal">
         <div className="brand">
-          {brand.logo_url ? <img src={brand.logo_url} alt="" width={26} height={26} style={{ borderRadius: 6, objectFit: "contain" }} /> : <Logo />}
+          <Logo brand={brand} />
           <b>{brand.name || "Avoir"}</b>
           <button className="icon-btn collapse" onClick={toggle} aria-label={collapsed ? "Expandir menú" : "Contraer menú"} title={collapsed ? "Expandir menú" : "Contraer menú"}>
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
@@ -234,7 +232,8 @@ function TopBar({ session, company, onMenu }: { session: Session; company: strin
   );
 }
 
-export function Logo() {
+export function Logo({ brand }: { brand: Brand }) {
+  if (brand.logo_url) return <img src={brand.logo_url} alt="" width={26} height={26} style={{ borderRadius: 6, objectFit: "contain" }} />;
   // Marca: un punto de posición dentro de dos anillos de alcance.
   return (
     <svg className="logo" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">

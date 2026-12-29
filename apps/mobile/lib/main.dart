@@ -4,6 +4,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'brand.dart';
 import 'bridge.dart';
 import 'config.dart';
 import 'screens/forms.dart';
@@ -27,6 +28,7 @@ Future<void> main() async {
     await ensureService();
     send({'cmd': 'snapshot'});
   }
+  await loadBrand();
   runApp(const AvoirApp());
 }
 
@@ -35,14 +37,19 @@ class AvoirApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Avoir Campo',
-      debugShowCheckedModeBanner: false,
-      theme: avoirTheme(),
-      home: ValueListenableBuilder<Map<String, dynamic>?>(
-        valueListenable: svc,
-        builder: (context, s, _) =>
-            s?['signed_in'] == true ? const Shell() : LoginPage(expired: s?['auth_lost'] == true),
+    return ValueListenableBuilder<Map<String, dynamic>>(
+      valueListenable: brand,
+      // La clave obliga a redibujar todo: los colores de la marca no viajan por el árbol de widgets.
+      builder: (context, b, _) => MaterialApp(
+        key: ValueKey(b.toString()),
+        title: '${brandName()} Campo',
+        debugShowCheckedModeBanner: false,
+        theme: avoirTheme(),
+        home: ValueListenableBuilder<Map<String, dynamic>?>(
+          valueListenable: svc,
+          builder: (context, s, _) =>
+              s?['signed_in'] == true ? const Shell() : LoginPage(expired: s?['auth_lost'] == true),
+        ),
       ),
     );
   }
@@ -66,6 +73,7 @@ class _ShellState extends State<Shell> {
     super.initState();
     svcError.addListener(_onError);
     loadMessages(); // contador de no leídos
+    refreshBrand();
     _poll = Timer.periodic(const Duration(minutes: 1), (_) {
       if (_tab != 3) loadMessages();
     });
@@ -133,8 +141,8 @@ Future<bool> askPermissions(BuildContext context) async {
     context: context,
     builder: (ctx) => AlertDialog(
       title: const Text('Ubicación en horario de trabajo'),
-      content: const Text(
-        'Durante tu horario laboral (el que define tu empresa), Avoir Campo registra tu '
+      content: Text(
+        'Durante tu horario laboral (el que define tu empresa), ${brandName()} Campo registra tu '
         'ubicación precisa, también con la app cerrada, y la envía a tu empresa. Fuera de '
         'horario no la registra.\n\n'
         'Te vamos a pedir: ubicación precisa, "Permitir todo el tiempo", notificaciones y '
@@ -224,19 +232,23 @@ class _LoginPageState extends State<LoginPage> {
             padding: const EdgeInsets.all(24),
             children: [
               Row(children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: C.accent, borderRadius: BorderRadius.circular(10)),
-                  child: const Center(
-                      child: Text('A',
-                          style: TextStyle(color: C.accentInk, fontWeight: FontWeight.w700, fontSize: 20))),
+                if (brand.value['logo_url'] == null) ...[
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: C.accent, borderRadius: BorderRadius.circular(10)),
+                    child: Center(
+                        child: Text(brandName()[0].toUpperCase(),
+                            style: TextStyle(color: C.accentInk, fontWeight: FontWeight.w700, fontSize: 20))),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                const Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    BrandTitle(26),
+                    Text('Comando de recursos en campo', style: TextStyle(color: C.muted)),
+                  ]),
                 ),
-                const SizedBox(width: 12),
-                const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('AVOIR // CAMPO', style: TextStyle(fontFamily: hud, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 1.4)),
-                  Text('Comando de recursos en campo', style: TextStyle(color: C.muted)),
-                ]),
               ]),
               const SizedBox(height: 32),
               if (widget.expired)

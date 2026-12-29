@@ -319,7 +319,7 @@ Widget _inline(IconData i, String t) => Row(mainAxisSize: MainAxisSize.min, chil
     ]);
 
 /// Filtros de despacho y el predicado de cada uno.
-const jobFilters = <(String, String, Color)>[
+List<(String, String, Color)> get jobFilters => [
   ('all', 'Todas', C.accent),
   ('critical', 'Críticas', C.alarm),
   ('progress', 'En curso', C.online),
