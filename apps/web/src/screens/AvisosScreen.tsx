@@ -60,6 +60,7 @@ export default function AvisosScreen() {
         ]}
         extra={(r) => <Prueba key={r.id} contacto={r} />}
       />
+      <ClienteFinal />
       <Historial />
     </>
   );
@@ -76,6 +77,34 @@ function Prueba({ contacto }: { contacto: Row }) {
     <div style={{ marginTop: 12 }}>
       <button type="button" className="btn" onClick={test}><Send size={14} /> Enviar mensaje de prueba</button>
       {msg && <p className="hint" role="status">{msg}</p>}
+    </div>
+  );
+}
+
+/** AV-03 — Avisos a los clientes de la empresa. Apagado hasta que alguien lo prenda. */
+function ClienteFinal() {
+  const [c, setC] = useState<{ activo: boolean; encuesta: boolean } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.from("company").select("settings").limit(1).maybeSingle().then(({ data }) => {
+      const a = (data?.settings as { avisos_cliente?: { activo?: boolean; encuesta?: boolean } } | null)?.avisos_cliente;
+      setC({ activo: !!a?.activo, encuesta: !!a?.encuesta });
+    });
+  }, []);
+  async function save(n: { activo: boolean; encuesta: boolean }) {
+    const { error } = await supabase.rpc("avisos_cliente_set" as never, { p_activo: n.activo, p_encuesta: n.encuesta } as never);
+    if (error) setErr(errText(error)); else { setErr(null); setC(n); }
+  }
+  if (!c) return null;
+  return (
+    <div className="page" style={{ paddingTop: 0 }}>
+      <section className="card" aria-labelledby="h-cli">
+        <h2 id="h-cli">Avisos a tus clientes</h2>
+        <p className="hint">Llegan al teléfono o email cargado en cada cliente, solo por visitas.</p>
+        {err && <div className="inline-err" role="alert">{err}</div>}
+        <label className="chk"><input type="checkbox" checked={c.activo} onChange={(e) => save({ activo: e.target.checked, encuesta: e.target.checked && c.encuesta })} /> Avisar cuando el técnico sale (con link y hora de llegada) y cuando llega</label>
+        <label className="chk"><input type="checkbox" checked={c.encuesta} disabled={!c.activo} onChange={(e) => save({ ...c, encuesta: e.target.checked })} /> Pedir una calificación de 1 a 5 al terminar</label>
+      </section>
     </div>
   );
 }
