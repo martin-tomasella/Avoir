@@ -20,4 +20,4 @@ psql "$U" -XAt -c "select format('%s empresas, %s usuarios, %s equipos, %s posic
   (select count(*) from company),(select count(*) from app_user),(select count(*) from device),(select count(*) from position),(select count(*) from alarm))"
 echo "Falta activar las tareas programadas:"; echo "  age -d -i clave.txt $B.cron.sql.age | psql <URL>   (con pg_cron y pg_net habilitadas)"
 psql "$U" -Xq -v ON_ERROR_STOP=1 -c "insert into private.reenvio (marca) values ('restauracion-' || to_char(now(), 'YYYYMMDDHH24MI'))"
-echo "Los teléfonos con la app 0.5.1 o posterior van a reenviar solos las últimas 72 h."
+echo "Los teléfonos con la app del 29/12/2026 o posterior van a reenviar solos las últimas 72 h."

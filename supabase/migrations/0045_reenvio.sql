@@ -1,4 +1,4 @@
--- 0045 — Después de restaurar un backup, los teléfonos reenvían lo de las últimas 72 h (la app 0.5.1 lo conserva).
+-- 0045 — Después de restaurar un backup, los teléfonos reenvían lo de las últimas 72 h (la app lo conserva desde el 29/12/2026).
 -- Se pide con: insert into private.reenvio (marca) values ('restauracion-AAAA-MM-DD'); lo hace restaurar.sh. Lo repetido se descarta solo.
 create table private.reenvio (marca text primary key check (length(marca) between 1 and 60), created_at timestamptz not null default now());
 
