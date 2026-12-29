@@ -1,4 +1,4 @@
--- 0044 — AV-05: tags BLE en el mapa y alarma cuando un activo aparece fuera de su geozona.
+-- 0051 — AV-05: tags BLE en el mapa y alarma cuando un activo aparece fuera de su geozona.
 alter table public.ble_tag add column geozone_id uuid references public.geozone on delete set null;  -- null = sin control de zona
 
 create or replace function public.ble_tags_geojson() returns jsonb
