@@ -52,7 +52,7 @@ jobs:
       # Gradle a veces falla al bajar plugins (red de GitHub): un reintento.
       - run: flutter build apk --release --dart-define=COLLECTOR_URL=$COLLECTOR_URL || (sleep 30 && flutter build apk --release --dart-define=COLLECTOR_URL=$COLLECTOR_URL)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: avoir-campo-apk
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
