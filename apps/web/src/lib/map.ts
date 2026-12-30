@@ -83,8 +83,8 @@ export function useMapView() {
 export type FC = GeoJSON.FeatureCollection;
 const EMPTY: FC = { type: "FeatureCollection", features: [] };
 
-export async function fetchGeo(fn: "geozones_geojson" | "control_points_geojson"): Promise<FC> {
-  const { data, error } = await supabase.rpc(fn);
+export async function fetchGeo(fn: "geozones_geojson" | "control_points_geojson" | "ble_tags_geojson"): Promise<FC> {
+  const { data, error } = await supabase.rpc(fn as "geozones_geojson");
   if (error) throw error;
   return (data as unknown as FC) ?? EMPTY;
 }
@@ -117,4 +117,30 @@ export function showZones(map: maplibregl.Map, before?: string) {
   map.on("style.load", draw);
   // Sin la RPC (0010 sin aplicar) o sin permisos el mapa sigue funcionando, solo sin zonas.
   fetchGeo("geozones_geojson").then((f) => { fc = f; draw(); }, () => {});
+}
+
+/** AV-05 — Herramientas con beacon: punto donde se vio por última vez. `focus` centra y abre una. */
+export function showTags(map: maplibregl.Map, focus: string | null) {
+  let fc: FC | null = null;
+  const draw = () => {
+    if (!fc || !styleReady(map)) return;
+    const c = cssVar("--accent");
+    setGeo(map, "tags", fc, [{ id: "tags", type: "circle", source: "tags",
+      paint: { "circle-radius": 6, "circle-color": c, "circle-stroke-width": 2, "circle-stroke-color": "#fff" } }]);
+  };
+  const open = (f: GeoJSON.Feature) => {
+    const p = f.properties as { name: string; last_seen_at: string; seen_by: string | null };
+    new maplibregl.Popup({ offset: 10 }).setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
+      .setText(`${p.name} · visto ${new Date(p.last_seen_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}${p.seen_by ? ` por ${p.seen_by}` : ""}`)
+      .addTo(map);
+  };
+  map.on("style.load", draw);
+  map.on("click", "tags", (e) => { if (e.features?.[0]) open(e.features[0]); });
+  map.on("mouseenter", "tags", () => { map.getCanvas().style.cursor = "pointer"; });
+  map.on("mouseleave", "tags", () => { map.getCanvas().style.cursor = ""; });
+  fetchGeo("ble_tags_geojson").then((f) => {
+    fc = f; draw();
+    const t = f.features.find((x) => x.properties?.id === focus);
+    if (t) { map.jumpTo({ center: (t.geometry as GeoJSON.Point).coordinates as [number, number], zoom: 16 }); open(t); }
+  }, () => {});
 }
