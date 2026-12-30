@@ -23,7 +23,7 @@ jobs:
     env:
       COLLECTOR_URL: ${{ vars.COLLECTOR_URL || 'https://auxiliares007-avoir-colector.z8ixjp.easypanel.host' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v6
         with:
