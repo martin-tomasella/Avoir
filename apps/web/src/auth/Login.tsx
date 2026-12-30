@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabase";
+import { useBrand } from "../lib/brand";
 import { Logo } from "../components/Shell";
 
 export function Login() {
@@ -7,6 +8,7 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const brand = useBrand(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -21,8 +23,8 @@ export function Login() {
     <div className="login">
       <form className="login-box" onSubmit={submit}>
         <div className="login-brand">
-          <Logo />
-          <b>Avoir</b>
+          <Logo brand={brand} />
+          <b>{brand.name || "Avoir"}</b>
         </div>
         <h1>Ingresar al centro de operaciones</h1>
         <p className="sub">Personal y recursos en campo, en vivo.</p>
