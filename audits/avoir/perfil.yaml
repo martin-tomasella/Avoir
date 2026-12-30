@@ -1,0 +1,16 @@
+# Perfil fijo de la auditoría mensual de Avoir. No cambiarlo entre meses: es lo que hace comparables los resultados.
+servicio: avoir
+repo: github.com/martin-tomasella/Avoir
+url_staging: null            # no hay: la carga corre en local (local.sh)
+url_prod: https://avoir-seven.vercel.app
+supabase_project_id: ohmovnyeypeppswqxzhx
+easypanel: {proyecto: auxiliares007, servicio: avoir-colector}
+clientes: 100                # empresas
+telefonos_por_cliente: 10
+duracion: 10m
+flujos:
+  - envio_posicion           # cada teléfono cada 104 s (medido en producción el 29/12/2026: 832 envíos por día)
+  - consulta_panel           # un operador por empresa: asset_live + device + alarm cada 20 s (fleet.tsx)
+  - reporte_km               # una exportación por empresa por hora
+sin_simular: [login, realtime]   # los da Supabase; en local no existen
+umbrales: {p95_ms: 500, error_pct: 1, rto_min: 30, rpo_min: 60}
