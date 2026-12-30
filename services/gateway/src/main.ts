@@ -16,7 +16,7 @@ const STARTED = Date.now();
 // Contadores para /healthz (la web muestra el estado del colector). Sin datos personales.
 const app = { requests: 0, ok: 0, errors: 0, last_ok_at: null as string | null, last_error_at: null as string | null, last_error: null as string | null };
 const MAX_MSGS = 500;
-const LIMIT_IP = 120; // req/min
+const LIMIT_IP = 600; // req/min; alto porque la red celular comparte una IP entre muchos teléfonos. Cada uno tiene su propio tope abajo
 const LIMIT_INSTALL = 60; // req/min
 
 // ponytail: ventana fija en memoria, por proceso. Con >1 réplica cada una cuenta aparte
