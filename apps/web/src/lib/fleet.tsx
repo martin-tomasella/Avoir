@@ -47,7 +47,9 @@ export function FleetProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
+    let live = false, last = 0;
     const load = async () => {
+      last = Date.now();
       try {
         const [a, d, al] = await Promise.all([fetchLiveAssets(), fetchDevices(), fetchOpenAlarms()]);
         if (!alive) return;
@@ -56,6 +58,7 @@ export function FleetProvider({ children }: { children: ReactNode }) {
         setUpdatedAt(Date.now());
         setNow(Date.now());
       } catch (e) {
+        last = 0; // si falló, reintenta en el próximo sondeo
         if (alive) setError((e as Error).message ?? "No se pudieron cargar los activos");
       } finally {
         if (alive) setLoaded(true);
@@ -63,7 +66,8 @@ export function FleetProvider({ children }: { children: ReactNode }) {
     };
     loadRef.current = load;
     let t: ReturnType<typeof setTimeout> | undefined;
-    const soon = () => { clearTimeout(t); t = setTimeout(load, 1000); };
+    // Tope y no espera: con muchos equipos reportando seguido, reiniciar el reloj en cada cambio no cargaría nunca.
+    const soon = () => { t ??= setTimeout(() => { t = undefined; load(); }, 1000); };
     const ch = supabase
       .channel("fleet")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "device" }, soon)
@@ -74,10 +78,12 @@ export function FleetProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "alarm" }, soon)
       // SUBSCRIBED se repite tras cada reconexión: recargar para no perder lo ocurrido mientras tanto
       .subscribe((s) => {
-        if (s === "SUBSCRIBED") { setRt("live"); load(); }
+        live = s === "SUBSCRIBED";
+        if (live) { setRt("live"); load(); }
         else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT" || s === "CLOSED") setRt("down");
       });
-    const poll = setInterval(load, 20_000);
+    // En vivo los cambios llegan solos: el sondeo queda de respaldo cada 2 min. Sin tiempo real, cada 20 s.
+    const poll = setInterval(() => { if (!live || Date.now() - last >= 120_000) load(); }, 20_000);
     const tick = setInterval(() => setNow(Date.now()), 15_000); // el estado por tiempo avanza solo
     load();
     return () => {
