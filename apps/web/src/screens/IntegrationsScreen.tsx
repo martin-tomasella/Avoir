@@ -5,7 +5,7 @@ import { canUsers, errText, useMe } from "../lib/me";
 import { ago } from "../lib/telemetry";
 import { Empty, PageHead } from "../components/ui";
 
-type Key = { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; revoked_at: string | null };
+type Key = { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; revoked_at: string | null; can_notify: boolean };
 type Sub = { id: string; url: string; events: string[]; secret: string; active: boolean; created_at: string };
 type Delivery = { id: number; subscription_id: string; event: string; status: string; attempt: number; response_code: number | null; created_at: string; sent_at: string | null };
 
@@ -25,12 +25,13 @@ export default function IntegrationsScreen() {
   const [err, setErr] = useState<string | null>(null);
   const [shown, setShown] = useState<{ label: string; value: string } | null>(null);
   const [keyName, setKeyName] = useState("");
+  const [canNotify, setCanNotify] = useState(false);
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["alarm.created"]);
 
   function load() {
-    supabase.from("api_key").select("id,name,prefix,created_at,last_used_at,revoked_at").order("created_at", { ascending: false })
-      .then(({ data }) => setKeys((data ?? []) as Key[]));
+    supabase.from("api_key").select("id,name,prefix,created_at,last_used_at,revoked_at,can_notify").order("created_at", { ascending: false })
+      .then(({ data }) => setKeys((data ?? []) as unknown as Key[]));
     supabase.from("webhook_subscription").select("*").order("created_at", { ascending: false })
       .then(({ data }) => setSubs((data ?? []) as Sub[]));
     supabase.from("webhook_delivery").select("id,subscription_id,event,status,attempt,response_code,created_at,sent_at")
@@ -44,10 +45,10 @@ export default function IntegrationsScreen() {
 
   async function createKey(e: FormEvent) {
     e.preventDefault();
-    const { data, error } = await supabase.rpc("api_key_create", { p_name: keyName });
+    const { data, error } = await supabase.rpc("api_key_create", { p_name: keyName, p_can_notify: canNotify } as never);
     if (error) return setErr(errText(error));
     setShown({ label: "Clave de API (se muestra una sola vez)", value: (data as { key: string }).key });
-    setKeyName(""); setErr(null); load();
+    setKeyName(""); setCanNotify(false); setErr(null); load();
   }
   async function revoke(k: Key) {
     if (!confirm(`¿Revocar la clave "${k.name}"? Las integraciones que la usen dejan de funcionar.`)) return;
@@ -96,6 +97,9 @@ export default function IntegrationsScreen() {
           <label className="field">Nombre de la integración
             <input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="ERP Tango" minLength={2} maxLength={60} required />
           </label>
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input type="checkbox" checked={canNotify} onChange={(e) => setCanNotify(e.target.checked)} />Puede enviar avisos a tus contactos
+          </label>
           <button className="btn primary" type="submit">Crear clave</button>
         </form>
         {keys.length ? (
@@ -103,7 +107,7 @@ export default function IntegrationsScreen() {
             <thead><tr><th>Nombre</th><th>Clave</th><th>Creada</th><th>Último uso</th><th /></tr></thead>
             <tbody>{keys.map((k) => (
               <tr key={k.id}>
-                <td>{k.name}</td><td><code>{k.prefix}…</code></td><td>{ago(k.created_at)}</td>
+                <td>{k.name}{k.can_notify && <span className="hint"> · envía avisos</span>}</td><td><code>{k.prefix}…</code></td><td>{ago(k.created_at)}</td>
                 <td>{k.last_used_at ? ago(k.last_used_at) : "Nunca"}</td>
                 <td className="r">{k.revoked_at ? <span className="hint">Revocada</span> : <button className="btn sm ghost danger-t" onClick={() => revoke(k)}>Revocar</button>}</td>
               </tr>))}

@@ -12,8 +12,17 @@ class C {
   static const text = Color(0xFFE6F0FF);
   static const muted = Color(0xFF8DA2C0);
   static const faint = Color(0xFF5E7393);
-  static const accent = Color(0xFF22D3EE); // cian
-  static const accentInk = Color(0xFF031018);
+  static const _accent = Color(0xFF22D3EE); // cian
+  static const _ink = Color(0xFF031018);
+  static Color accent = _accent;
+  static Color accentInk = _ink;
+
+  /// Color de la marca del cliente. El fondo es oscuro: un color muy oscuro se aclara para que se lea.
+  static void setAccent(String? hex) {
+    final c = hexColor(hex, _accent), h = HSLColor.fromColor(c);
+    accent = h.lightness < .5 ? h.withLightness(.5).toColor() : c;
+    accentInk = ThemeData.estimateBrightnessForColor(accent) == Brightness.light ? _ink : Colors.white;
+  }
   static const online = Color(0xFF3DDC84); // verde
   static const recent = Color(0xFFF5C451); // ámbar
   static const orange = Color(0xFFFF8A3D);
@@ -46,9 +55,9 @@ IconData typeIcon(String? i) => switch (i) {
       _ => Icons.build_outlined,
     };
 
-Color hexColor(String? h, [Color fallback = C.accent]) {
+Color hexColor(String? h, [Color? fallback]) {
   final v = int.tryParse((h ?? '').replaceFirst('#', ''), radix: 16);
-  return v == null ? fallback : Color(0xFF000000 | v);
+  return v == null ? fallback ?? C.accent : Color(0xFF000000 | v);
 }
 
 ThemeData avoirTheme() {
@@ -56,7 +65,7 @@ ThemeData avoirTheme() {
     brightness: Brightness.dark,
     fontFamily: 'IBMPlexSans',
     scaffoldBackgroundColor: C.bg,
-    colorScheme: const ColorScheme.dark(
+    colorScheme: ColorScheme.dark(
       primary: C.accent,
       onPrimary: C.accentInk,
       secondary: C.accent,
@@ -103,7 +112,7 @@ ThemeData avoirTheme() {
       labelStyle: const TextStyle(color: C.muted),
       border: OutlineInputBorder(borderRadius: r10, borderSide: const BorderSide(color: C.line)),
       enabledBorder: OutlineInputBorder(borderRadius: r10, borderSide: const BorderSide(color: C.line)),
-      focusedBorder: OutlineInputBorder(borderRadius: r10, borderSide: const BorderSide(color: C.accent)),
+      focusedBorder: OutlineInputBorder(borderRadius: r10, borderSide: BorderSide(color: C.accent)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -183,7 +192,7 @@ class Section extends StatelessWidget {
             GestureDetector(
               onTap: onAction,
               child: Text(action!.toUpperCase(),
-                  style: const TextStyle(fontFamily: hud, color: C.accent, fontSize: 13.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                  style: TextStyle(fontFamily: hud, color: C.accent, fontSize: 13.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
             ),
         ]),
       );

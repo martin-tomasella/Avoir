@@ -9,7 +9,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const env = (k: string) => Deno.env.get(k) || undefined;
 const db = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 type Aviso = { id: number; canal: "whatsapp" | "email"; telefono: string | null; email: string | null; plantilla: string;
-  titulo: string; detalle: string; url: string | null; empresa: string; hora: string };
+  titulo: string; detalle: string; url: string | null; empresa: string; marca: string | null; hora: string };
 type Res = { ok: boolean; id?: string; error?: string; retry?: boolean };
 
 const temporal = (status: number) => status === 429 || status >= 500;
@@ -34,6 +34,12 @@ async function whatsapp(a: Aviso): Promise<Res> {
   return { ok: false, retry: temporal(r.status), error: `${b?.error?.code ?? r.status}: ${b?.error?.error_data?.details ?? b?.error?.message ?? "sin detalle"}` };
 }
 
+// El remitente lleva el nombre de la marca del cliente; la dirección sigue siendo la verificada.
+const from = (marca: string | null) => {
+  const base = env("NOTIFY_FROM") ?? "Avoir <onboarding@resend.dev>", name = marca?.replace(/["<>\\\r\n]/g, "").trim();
+  return name ? `"${name}" <${base.match(/<(.+)>/)?.[1] ?? base}>` : base;
+};
+
 async function email(a: Aviso): Promise<Res> {
   const key = env("RESEND_API_KEY");
   if (!key) return { ok: false, error: "Email sin configurar" };
@@ -44,8 +50,8 @@ async function email(a: Aviso): Promise<Res> {
     // Idempotencia: si se corta después de enviar, el reintento no duplica el mail.
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "Idempotency-Key": `avoir-aviso-${a.id}` },
     body: JSON.stringify({
-      from: env("NOTIFY_FROM") ?? "Avoir <onboarding@resend.dev>", to: [a.email], subject: `${a.titulo} · ${a.empresa}`,
-      html: `<h2>${esc(a.titulo)}</h2><p>${detalle}</p><p>${esc(a.hora)} · ${esc(a.empresa)}</p>${a.url ? `<p><a href="${esc(a.url)}">Abrir en Avoir</a></p>` : ""}`,
+      from: from(a.marca), to: [a.email], subject: `${a.titulo} · ${a.empresa}`,
+      html: `<h2>${esc(a.titulo)}</h2><p>${detalle}</p><p>${esc(a.hora)} · ${esc(a.empresa)}</p>${a.url ? `<p><a href="${esc(a.url)}">Ver detalle</a></p>` : ""}`,
     }),
   });
   const b = await r.json().catch(() => null);

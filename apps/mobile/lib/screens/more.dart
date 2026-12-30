@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../brand.dart';
 import '../bridge.dart';
 import '../config.dart';
 import '../theme.dart';
@@ -27,10 +28,10 @@ class MoreScreen extends StatelessWidget {
           children: [
             Card(
               child: ListTile(
-                leading: const CircleAvatar(
+                leading: CircleAvatar(
                     backgroundColor: C.surface3, child: Icon(Icons.person_rounded, color: C.accent)),
                 title: Text(s['email'] as String? ?? '—'),
-                subtitle: const Text('Cuenta de Avoir', style: TextStyle(color: C.muted)),
+                subtitle: Text('Cuenta de ${brandName()}', style: const TextStyle(color: C.muted)),
               ),
             ),
             const Section('Jornada'),
@@ -97,7 +98,7 @@ class MoreScreen extends StatelessWidget {
               onPressed: inHours ? null : () => send({'cmd': 'logout'}),
             ),
             const SizedBox(height: 16),
-            const Center(child: Text('Avoir Campo $appVersion', style: TextStyle(color: C.faint, fontSize: 12))),
+            Center(child: Text('${brandName()} Campo $appVersion', style: const TextStyle(color: C.faint, fontSize: 12))),
           ],
         );
       },

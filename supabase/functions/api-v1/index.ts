@@ -1,4 +1,4 @@
-// api-v1 — API pública para integraciones de clientes (NC-02 / AV-08). Lectura + POST /v1/tasks (alta por external_ref).
+// api-v1 — API pública para integraciones de clientes (NC-02 / AV-08). Lectura + POST /v1/tasks (alta por external_ref) y /v1/notifications (avisos de otros productos).
 // Autenticación: Authorization: Bearer av_live_… (clave creada en Integraciones). La empresa sale de la clave.
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (las inyecta Supabase).
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -37,6 +37,12 @@ const OPENAPI = {
           external_ref: { type: "string" }, title: { type: "string" }, description: { type: "string" },
           priority: { type: "string", enum: ["low", "normal", "high", "critical"] }, asset_id: { type: "string", format: "uuid" },
           client_id: { type: "string", format: "uuid" }, scheduled_at: { type: "string", format: "date-time" }, cancel: { type: "boolean" } } } } } } } },
+    "/v1/notifications": { post: { summary: "Manda un aviso por WhatsApp o email a los contactos de la empresa. La clave tiene que tener permiso de avisos",
+      description: "Mismo producto + clave en menos de 10 minutos no se repite, salvo severidad 3. Máximo 200 por hora. Responde cuántos contactos lo reciben según su severidad, tipo y horario.",
+      requestBody: { content: { "application/json": { schema: { type: "object", required: ["producto", "titulo", "clave"], properties: {
+        producto: { type: "string", example: "theron" }, tipo: { type: "string", enum: ["alarma", "normalizacion", "llegada", "vencimiento", "panico", "reporte"], default: "alarma" },
+        severidad: { type: "integer", enum: [1, 2, 3], default: 2 }, titulo: { type: "string", maxLength: 200 }, detalle: { type: "string", maxLength: 1000 },
+        clave: { type: "string", description: "Qué cosa avisa, p. ej. el id del sensor" }, url: { type: "string", format: "uri" }, ocurrido_at: { type: "string", format: "date-time" } } } } } } } },
     "/v1/alarms": { get: { summary: "Alarmas desde una fecha (default 24 h)", parameters: [{ name: "since", in: "query", schema: { type: "string", format: "date-time" } }] } },
     "/v1/form-submissions": { get: { summary: "Formularios enviados desde una fecha (default 24 h)", parameters: [{ name: "since", in: "query", schema: { type: "string", format: "date-time" } }] } },
   },
@@ -49,7 +55,7 @@ const OPENAPI = {
 Deno.serve(async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^.*\/api-v1/, "") || "/";
-  const write = req.method === "POST" && path === "/v1/tasks";
+  const write = req.method === "POST" && (path === "/v1/tasks" || path === "/v1/notifications");
   if (req.method !== "GET" && !write) return json({ error: "method_not_allowed" }, 405);
   if (path === "/v1/openapi.json") return json(OPENAPI);
 
@@ -58,14 +64,17 @@ Deno.serve(async (req) => {
   const auth = await db.rpc("api_auth", { p_key_hash: await sha256(key) });
   if (auth.error) return json({ error: "internal" }, 500);
   if (!auth.data) return json({ error: "unauthorized", message: "Clave inválida o revocada" }, 401);
-  const { company_id: c, allowed, retry_after } = auth.data as { company_id: string; allowed: boolean; retry_after: number };
+  const { company_id: c, allowed, can_notify, retry_after } = auth.data as { company_id: string; allowed: boolean; can_notify: boolean; retry_after: number };
   if (!allowed) return json({ error: "rate_limited" }, 429, { "Retry-After": String(retry_after) });
 
   if (write) {
+    const avisos = path === "/v1/notifications";
+    if (avisos && !can_notify) return json({ error: "forbidden", message: "La clave no tiene permiso para enviar avisos" }, 403);
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "bad_request", message: "Cuerpo JSON requerido" }, 400);
-    const w = await db.rpc("api_task_upsert", { p_company: c, p: body });
-    if (w.error) return w.error.code === "22023" || w.error.code === "22P02"
+    const w = await db.rpc(avisos ? "api_notify" : "api_task_upsert", { p_company: c, p: body });
+    if (w.error?.code === "54000") return json({ error: "rate_limited", message: w.error.message }, 429, { "Retry-After": "600" });
+    if (w.error) return ["22023", "22P02", "22007", "22008"].includes(w.error.code)
       ? json({ error: "bad_request", message: w.error.message }, 400) : json({ error: "internal" }, 500);
     return json({ data: w.data });
   }

@@ -6,7 +6,7 @@ import { pdf, prepare, type Rows, xlsx } from "./files.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const KIND: Record<string, string> = { visits: "Visitas", tasks: "Tareas", alarms: "Alarmas", forms: "Formularios", patrols: "Rondas", workday: "Jornadas", km: "Kilómetros" };
-type Due = { id: string; company_id: string; company: string; name: string; kind: string; manual: boolean; period_from: string; period_to: string };
+type Due = { id: string; company_id: string; company: string; name: string; kind: string; manual: boolean; assets: string[] | null; filter: string | null; period_from: string; period_to: string };
 const fmt = (s: string) => new Date(s).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", dateStyle: "short", timeStyle: "short", hourCycle: "h23" });
 
 async function run(d: Due) {
@@ -17,12 +17,12 @@ async function run(d: Due) {
   const id = ins.data.id as string;
   try {
     const { data, error } = d.kind === "km"
-      ? await db.rpc("report_km", { p_company: d.company_id, p_from: d.period_from, p_to: d.period_to })
-      : await db.rpc("report_rows", { p_company: d.company_id, p_kind: d.kind, p_from: d.period_from, p_to: d.period_to });
+      ? await db.rpc("report_km", { p_company: d.company_id, p_from: d.period_from, p_to: d.period_to, p_assets: d.assets })
+      : await db.rpc("report_rows", { p_company: d.company_id, p_kind: d.kind, p_from: d.period_from, p_to: d.period_to, p_assets: d.assets });
     if (error) throw error;
     const rows = prepare(d.kind, data as Rows), base = `${d.company_id}/${d.period_to.slice(0, 10)}-${d.kind}-${id}`;
     const files: [string, Uint8Array, string][] = [
-      ["pdf", pdf(rows, `${d.name} · ${KIND[d.kind]}`, `${d.company} · del ${fmt(d.period_from)} al ${fmt(d.period_to)} · ${rows.length} filas`), "application/pdf"],
+      ["pdf", pdf(rows, `${d.name} · ${KIND[d.kind]}`, `${d.company}${d.filter ? ` · ${d.filter}` : ""} · del ${fmt(d.period_from)} al ${fmt(d.period_to)} · ${rows.length} filas`), "application/pdf"],
       ["xlsx", xlsx(rows, KIND[d.kind]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]];
     for (const [ext, body, type] of files) {
       const up = await db.storage.from("reports").upload(`${base}.${ext}`, body, { contentType: type });

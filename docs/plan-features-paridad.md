@@ -356,11 +356,11 @@ Conectar pánico, hombre solo (AV-01), alarmas de geozona, jornada no iniciada y
 
 ---
 
-## Estado de Avoir al 29/12/2026
+## Estado de Avoir al 30/12/2026
 
 | Código | Estado | Falta para darla por terminada |
 |---|---|---|
-| NC-01 | En producción | Claves de WhatsApp y email. Entrada HTTP para Theron y FlotaVisor |
+| NC-01 | En producción, con entrada HTTP para otros productos (`POST /v1/notifications`) | Cargar un contacto y las claves de WhatsApp y email. Crear las claves con permiso de avisos para Theron y FlotaVisor |
 | NC-02 / AV-08 | Terminada | — |
 | AV-06 | En producción | Levantar el gateway de IA (hoy responde 503) y cargar `LLM_GATEWAY_KEY`; tres preguntas de prueba |
 | AV-01 | En producción | Prueba en un teléfono: caída, botón de encendido, 1 h con pantalla apagada |
@@ -369,11 +369,11 @@ Conectar pánico, hombre solo (AV-01), alarmas de geozona, jornada no iniciada y
 | AV-02 | En producción | Medir con 12 visitas cargadas |
 | AV-03 | En producción, apagada por defecto | Claves de NC-01, plantillas `visita_*` y activarla por empresa |
 | AV-10 | En producción | Claves de NC-01 |
-| AV-07 | En producción | Clave de email. Filtros por persona o grupo |
+| AV-07 | En producción, con filtro por persona o grupo | Clave de email |
 | AV-04 | En producción | Foto por punto: espera la cámara que se arma para los formularios del pliego |
 | AV-11 | La hace la sesión del pliego (foto y firma en formularios) | — |
-| AV-05 | Parcial | Verlos en el mapa, alerta de geozona |
-| AV-09 | Parcial | La app móvil no toma la marca; subempresas |
+| AV-05 | En producción: en el mapa y con alarma fuera de geozona | Prueba con un beacon físico |
+| AV-09 | En producción: app, login por dominio, subempresas y remitente de email | Prueba en un teléfono con la marca de una empresa |
 
 Diferencias con el plan: NC-01 vive en Supabase (`private.notify`) y no en n8n; OSRM se procesa en GitHub Actions y no en el VPS.
 Configuración de secretos: `supabase/README.md`.
