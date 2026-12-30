@@ -2400,6 +2400,7 @@ export type Database = {
           company_id: string
           created_at: string
           id: string
+          late_alert_min: number | null
           name: string
           rules: NonNullable<Json>
         }
@@ -2409,6 +2410,7 @@ export type Database = {
           company_id: string
           created_at?: string
           id?: string
+          late_alert_min?: number | null
           name: string
           rules?: NonNullable<Json>
         }
@@ -2417,6 +2419,7 @@ export type Database = {
           company_id?: string
           created_at?: string
           id?: string
+          late_alert_min?: number | null
           name?: string
           rules?: NonNullable<Json>
         }
